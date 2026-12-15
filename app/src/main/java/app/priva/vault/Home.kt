@@ -80,7 +80,6 @@ import androidx.compose.foundation.selection.selectableGroup
 }
 
 @Composable private fun VaultDock(query: String, search: (String) -> Unit, add: () -> Unit) {
-    val focus = LocalFocusManager.current
     Row(Modifier.padding(start = 16.dp,end = 16.dp,top = 8.dp,bottom = 14.dp)
         .widthIn(max = 560.dp).fillMaxWidth().dockGlass().padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),verticalAlignment = Alignment.CenterVertically) {
@@ -88,7 +87,7 @@ import androidx.compose.foundation.selection.selectableGroup
             val short = maxWidth.value < 62 + 120 * LocalDensity.current.fontScale
             Search(query,if (short) "Search" else "Search vault",dock = true,change = search)
         }
-        FloatingActionButton(onClick = { focus.clearFocus(); add() },shape = CircleShape,
+        FloatingActionButton(onClick = add,shape = CircleShape,
             modifier = Modifier.size(56.dp),containerColor = colors.primary,contentColor = colors.onPrimary,
             elevation = FloatingActionButtonDefaults.elevation(0.dp,0.dp,0.dp,0.dp)) {
             Icon(Icons.Outlined.Add,"Add",Modifier.size(36.dp))

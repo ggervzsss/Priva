@@ -44,8 +44,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.updateTransition
 import androidx.navigation.NavController
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -53,7 +55,6 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val session by viewModels<Session>()
     private lateinit var cover: PrivacyCover
-    private var focusedModal: View? = null
     private var drawnReveal: String? = null
     private var drawnGeneration = -1L
     private val composition get() =
@@ -120,32 +121,23 @@ class MainActivity : ComponentActivity() {
         if (::cover.isInitialized) cover.visibility = View.VISIBLE
         session.hide()
     }
-    private fun modalHasFocus() = focusedModal?.let { it.isAttachedToWindow && it.hasWindowFocus() } == true
-
-    internal fun modalFocus(root: View, focused: Boolean) {
-        if (root === window.decorView) return
-        if (focused) {
-            focusedModal = root
-            session.checkExpiry()
-            session.hide()
-            cover.post { showIfActive() }
-        } else if (focusedModal === root) {
-            focusedModal = null
-            if (!hasWindowFocus()) conceal()
-        }
-    }
-
     private fun showIfActive() {
-        if (!::cover.isInitialized || drawnGeneration != session.now.generation ||
+        if (!::cover.isInitialized) return
+        // Cover the whole handoff, including the frames before Android takes
+        // focus and any focus bounce while authentication is pending.
+        if (session.biometricPending) {
+            cover.visibility = View.VISIBLE
+            return
+        }
+        if (!hasWindowFocus() || drawnGeneration != session.now.generation ||
             !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
             getSystemService(KeyguardManager::class.java).isDeviceLocked) return
-        if (hasWindowFocus() || (modalHasFocus() && drawnReveal == null && session.now.reveal == null))
-            cover.visibility = View.GONE
+        if (drawnReveal == null && session.now.reveal == null) cover.visibility = View.GONE
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
-            if (modalHasFocus() && drawnReveal == null) session.hide() else conceal()
+            conceal()
         } else {
             session.checkExpiry()
             cover.post { showIfActive() }
@@ -175,8 +167,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable fun Root() {
     val s = ui
-    val session = vm
-    val activity = LocalActivity.current as MainActivity
     Box(Modifier.fillMaxSize().vaultCanvas()) {
         if (s.vault != null && s.incoming == null) VaultNavigation(s.vault)
         else ScreenFrame {
@@ -187,8 +177,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    if (s.offerBio) Confirm("Unlock with biometrics?","You can still use your vault passphrase.",
-        "Enable","Maybe later",session::dismiss) { session.biometric(activity,enroll = true) }
 }
 
 @Composable private fun ScreenFrame(blocked: Boolean = false, content: @Composable () -> Unit) {
@@ -209,7 +197,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         Box(Modifier.weight(1f)) {
-            content()
+            CompositionLocalProvider(LocalModalBlocked provides blocked,content = content)
             if (s.busy) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Box(Modifier.matchParentSize().clickable(interactionSource = null,indication = null) {})
@@ -230,10 +218,35 @@ class MainActivity : ComponentActivity() {
         }
     }
     val sheet = remember { MutableTransitionState(false) }
+    val activity = LocalActivity.current as MainActivity
+    val focus = LocalFocusManager.current
+    var pending by remember { mutableStateOf<ConfirmationDialog?>(null) }
+    fun prepareModal() {
+        session.hide()
+        session.clearFeedback()
+        focus.clearFocus(force = true)
+        // The native password EditText can leave the IME up after Compose
+        // clears focus. Dismiss it in the same window before showing a modal.
+        val window = activity.window
+        WindowCompat.getInsetsController(window,window.decorView).hide(WindowInsetsCompat.Type.ime())
+    }
+    fun ask(dialog: ConfirmationDialog) {
+        if (pending != null || session.now.busy || session.now.offerBio) return
+        prepareModal()
+        pending = dialog
+    }
+    val offer = remember(activity,session) {
+        ConfirmationDialog("Unlock with biometrics?","You can still use your vault passphrase.",
+            "Enable","Maybe later") { session.biometric(activity,enroll = true) }
+    }
+    val dialog = if (ui.offerBio) offer else pending
+    val confirmation = updateTransition(dialog != null,label = "Confirmation")
+    val blocked = sheet.targetState || !sheet.isIdle || confirmation.currentState || confirmation.targetState
     // An outgoing destination stays composed until the transition ends.
     // Track the actual route, so its disposal cannot clear a newer detail.
     DisposableEffect(nav) {
         val listener = NavController.OnDestinationChangedListener { _,destination,args ->
+            pending = null
             session.hide()
             session.detail = if (destination.route == "detail/{id}") args?.getString("id") else null
         }
@@ -267,15 +280,14 @@ class MainActivity : ComponentActivity() {
     }
     @Composable fun ListPane(selected: String? = null) {
         Home(v,results,query,{ query = it },filter,{ filter = it },selected,{
-            session.hide()
-            session.clearFeedback()
+            prepareModal()
             sheet.targetState = true
         },::go,::open)
     }
     val motion = pageMotion()
     val current by nav.currentBackStackEntryAsState()
     Box(Modifier.fillMaxSize()) {
-        ScreenFrame(blocked = sheet.targetState || !sheet.isIdle) {
+        ScreenFrame(blocked = blocked) {
             NavHost(nav,startDestination = "home",enterTransition = { motion.enter() },
                 exitTransition = { motion.exit() },popEnterTransition = { motion.enter(back = true) },
                 popExitTransition = { motion.exit(back = true) }) {
@@ -308,13 +320,13 @@ class MainActivity : ComponentActivity() {
                             Box(Modifier.weight(1f)) { ListPane(item.id) }
                             VerticalDivider()
                         }
-                        Box(Modifier.weight(1.1f)) { Detail(item,::back,{ go("edit/" + item.id) },{ go("backup") }) }
+                        Box(Modifier.weight(1.1f)) { Detail(item,::back,{ go("edit/" + item.id) },{ go("backup") },::ask) }
                     }
                 }
-                composable("new/{type}") { Editor(null,it.arguments?.getString("type") == "developer",::back,::open) }
+                composable("new/{type}") { Editor(null,it.arguments?.getString("type") == "developer",::back,::open,::ask) }
                 composable("edit/{id}") { entry ->
                     val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
-                    Editor(item,item.dev,::back,::open)
+                    Editor(item,item.dev,::back,::open,::ask)
                 }
                 composable("settings") { Settings(::back,::go) }
                 composable("security") { Security(::back,::go) }
@@ -326,9 +338,18 @@ class MainActivity : ComponentActivity() {
                 composable("licenses") { Licenses(::back) }
             }
         }
-        if (!sheet.targetState && sheet.isIdle && !ui.offerBio) {
+        if (!blocked) {
             FeedbackHost(aboveDock = wide || current?.destination?.route == "home")
         }
         AddSheet(sheet,::go)
+        ConfirmationHost(confirmation,dialog) { request,action ->
+            // Resolve each request at most once, including during its exit.
+            if (request === offer && session.now.offerBio) {
+                if (action == null) session.declineBiometrics() else action()
+            } else if (request === pending) {
+                pending = null
+                action?.invoke()
+            }
+        }
     }
 }

@@ -188,10 +188,26 @@ class FlowTest {
         startItem("Account","Google")
         field("Email or username",original.identifier)
         secret("duplicate test")
-        save()
-        rule.onNodeWithText("Similar item found").assertExists()
-        assertEquals(4,records.size)
-        click("Review existing")
+        val trace = WindowTrace(rule)
+        trace.measure("Duplicate dismissal") {
+            save()
+            rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            rule.onNodeWithText("Similar item found").assertDoesNotExist()
+            rule.onNodeWithText("New account").assertIsDisplayed()
+            save()
+            rule.onNodeWithContentDescription("Dismiss").performTouchInput {
+                click(center.copy(y = height * .15f))
+            }
+            rule.onNodeWithText("Similar item found").assertDoesNotExist()
+            rule.onNodeWithText("New account").assertIsDisplayed()
+        }
+        trace.measure("Duplicate") {
+            save()
+            rule.onNodeWithText("Similar item found").assertExists()
+            assertEquals(4,records.size)
+            click("Review existing")
+        }
+        trace.assertContinuous()
         assertEquals(original,records.first())
         icon("Edit")
         field("Account label (optional)","Updated")

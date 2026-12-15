@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onSizeChanged
@@ -55,13 +54,10 @@ import app.priva.vault.icons.*
         Box(Modifier.fillMaxSize().onPreviewKeyEvent {
             if (it.key == androidx.compose.ui.input.key.Key.Escape && it.type == KeyEventType.KeyUp) { close(); true } else false
         }) {
-            Box(Modifier.matchParentSize().animateEnterExit(
+            ModalScrim(Modifier.matchParentSize().animateEnterExit(
                 enter = if (reduced) EnterTransition.None else fadeIn(motion.fastEffectsSpec()),
-                exit = if (reduced) ExitTransition.None else fadeOut(motion.fastEffectsSpec()))
-                .background(if (dark) Color.Black.copy(.26f) else Ink.copy(.18f))
-                .clickable(interactionSource = null,indication = null,onClick = ::close)
-                .semantics { contentDescription = "Dismiss" })
-            Surface(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(
+                exit = if (reduced) ExitTransition.None else fadeOut(motion.fastEffectsSpec())),::close)
+            Surface(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(modalInsets.only(
                 WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).widthIn(max = 580.dp).fillMaxWidth()
                 .animateEnterExit(
                     enter = if (reduced) EnterTransition.None else slideInVertically(motion.defaultEffectsSpec()) { it },
@@ -77,7 +73,7 @@ import app.priva.vault.icons.*
                 .semantics { paneTitle = title; isTraversalGroup = true; dismiss { close(); true } }
                 .focusRequester(focus).focusGroup(),
                 shape = RoundedCornerShape(topStart = 32.dp,topEnd = 32.dp),color = colors.background) {
-                Column(Modifier.modalGlass().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                Column(Modifier.modalGlass().windowInsetsPadding(modalInsets.only(WindowInsetsSides.Bottom))
                     .padding(horizontal = edge)) {
                     BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
                     // The handle always drags. Let the choices take vertical gestures

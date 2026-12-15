@@ -50,6 +50,7 @@ class Session(app: Application) : AndroidViewModel(app) {
     private var key: Key? = null
     private var task: Job? = null
     private var prompt: CancellationSignal? = null
+    internal val biometricPending get() = prompt != null
     private var revealJob: Job? = null
     private var last = elapsedRealtime()
     private var verificationTime = 0L
@@ -117,6 +118,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         state.value = now.copy(feedback = Feedback(kind))
     }
     fun error(s: String?) { state.value = now.copy(error = s,feedback = if (s == null) now.feedback else null) }
+    internal fun declineBiometrics() { state.value = now.copy(offerBio = false) }
     fun dismiss() {
         if (now.reminder) prefs.edit().putBoolean("reminded",true).apply()
         state.value = now.copy(notice = null, reminder = false, offerBio = false, error = null)

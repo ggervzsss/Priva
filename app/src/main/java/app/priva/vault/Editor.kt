@@ -76,14 +76,12 @@ import androidx.compose.foundation.selection.selectable
 }
 
 private val environments = listOf("Development","Test","Staging","Production")
-@Composable fun Editor(existing: Record?,dev: Boolean,back: () -> Unit,open: (String) -> Unit) {
+@Composable internal fun Editor(existing: Record?,dev: Boolean,back: () -> Unit,open: (String) -> Unit, ask: (ConfirmationDialog) -> Unit) {
     val first = remember { existing ?: if (dev) Record(type = "developer",variables = listOf(Variable())) else Record() }
     var draft by remember { mutableStateOf(first) }
     var picker by remember { mutableStateOf(existing == null) }
     var custom by remember { mutableStateOf(first.environment.isNotEmpty() && first.environment !in environments) }
     var check by remember { mutableStateOf(false) }
-    var discard by remember { mutableStateOf(false) }
-    var duplicate by remember { mutableStateOf<Record?>(null) }
     var focus by remember { mutableIntStateOf(-1) }
     val session = vm
     val records = ui.vault!!.records
@@ -99,7 +97,8 @@ private val environments = listOf("Development","Test","Staging","Production")
         session.hide()
         when {
             picker && draft.serviceId.isNotEmpty() -> picker = false
-            first != draft -> discard = true
+            first != draft -> ask(ConfirmationDialog("Discard changes?","Your unsaved changes will be lost.",
+                "Discard changes","Keep editing",danger = true,accept = back))
             else -> back()
         }
     }
@@ -209,21 +208,14 @@ private val environments = listOf("Development","Test","Staging","Production")
                     session.hide()
                     check = true
                     if (runCatching { draft.validate() }.isSuccess) {
-                        duplicate = records.firstOrNull { it.id != draft.id && draft.similar(it) }
-                        if (duplicate == null) save()
+                        val match = records.firstOrNull { it.id != draft.id && draft.similar(it) }
+                        if (match == null) save()
+                        else ask(ConfirmationDialog("Similar item found",match.title + " / " + match.summary +
+                            " already exists. Saving another keeps both items.","Save another","Review existing",
+                            alternative = { open(match.id) },accept = ::save))
                     }
                 }
             }
-        }
-    }
-    if (discard) Confirm("Discard changes?","Your unsaved changes will be lost.","Discard changes","Keep editing",
-        { discard = false },danger = true) { discard = false; back() }
-    duplicate?.let { match ->
-        Confirm("Similar item found",match.title + " / " + match.summary +
-            " already exists. Saving another keeps both items.","Save another","Review existing",
-            cancel = { duplicate = null },dismiss = { duplicate = null; open(match.id) }) {
-            duplicate = null
-            save()
         }
     }
 }

@@ -31,14 +31,12 @@ import androidx.compose.ui.window.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
 import kotlinx.coroutines.delay
-@Composable fun Detail(item: Record, back: () -> Unit, edit: () -> Unit, backup: () -> Unit) {
+@Composable internal fun Detail(item: Record, back: () -> Unit, edit: () -> Unit, backup: () -> Unit, ask: (ConfirmationDialog) -> Unit) {
     val session = vm
-    var delete by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     val reminder = ui.reminder
     fun copy(text: String) {
         if (session.warned) session.copy(text)
-        else pending = { session.copy(text) }
+        else ask(ConfirmationDialog("Before you copy",clipHelp,"Copy","Cancel") { session.copy(text) })
     }
     Column(Modifier.fillMaxSize()) {
         Top(if (item.dev) "Developer secret" else "Account",back) {
@@ -101,7 +99,12 @@ import kotlinx.coroutines.delay
             }
             item {
                 Gap(18)
-                TextButton(onClick = { session.hide(); delete = true }) {
+                TextButton(onClick = {
+                    ask(ConfirmationDialog("Delete “" + item.title + "”?",item.summary +
+                        "\n\nThis can’t be undone. Older backups keep their copies.","Delete","Cancel",danger = true) {
+                        session.delete(item.id,back)
+                    })
+                }) {
                     Icon(Icons.Outlined.DeleteOutline,null,tint = colors.error)
                     Spacer(Modifier.width(8.dp))
                     Text(if (item.dev) "Delete group" else "Delete account",color = colors.error)
@@ -109,15 +112,6 @@ import kotlinx.coroutines.delay
             }
         }
     }
-    if (delete) Confirm("Delete “" + item.title + "”?",item.summary +
-        "\n\nThis can’t be undone. Older backups keep their copies.","Delete","Cancel",{ delete = false },true) {
-        delete = false
-        session.delete(item.id,back)
-    }
-    pending?.let { action -> Confirm("Before you copy",clipHelp,"Copy","Cancel",{ pending = null }) {
-        pending = null
-        action()
-    } }
 }
 
 @Composable private fun ValueLine(label: String,value: String,description: String,tag: String?,copy: (String) -> Unit) {

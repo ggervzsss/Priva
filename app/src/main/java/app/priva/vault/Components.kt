@@ -92,7 +92,7 @@ val dark @Composable get() = colors.background.luminance() < .4
     if (s != null) Text(s,Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = colors.error,style = type.bodyMedium)
 }
-@Composable private fun actionShapes() = ButtonDefaults.shapes(
+@Composable internal fun actionShapes() = ButtonDefaults.shapes(
     RoundedCornerShape(24.dp),if (ui.appearance.reduced) RoundedCornerShape(24.dp) else round
 )
 
@@ -143,22 +143,6 @@ val dark @Composable get() = colors.background.luminance() < .4
             .padding(horizontal = edge,vertical = 16.dp),content = body)
     }
 }
-@Composable fun Confirm(title: String, body: String, yes: String, no: String, cancel: () -> Unit,
-                        danger: Boolean = false, dismiss: () -> Unit = cancel, accept: () -> Unit) {
-    AlertDialog(onDismissRequest = cancel,properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        shape = RoundedCornerShape(28.dp),containerColor = colors.surface,tonalElevation = 0.dp,
-        title = {
-            SecureModalFocus()
-            Text(title,style = type.headlineSmall)
-        },text = { Text(body,style = type.bodyLarge,color = colors.onSurfaceVariant) },
-        confirmButton = {
-            Button(onClick = accept,shapes = actionShapes(),modifier = Modifier.heightIn(min = 48.dp),
-                colors = if (danger) ButtonDefaults.buttonColors(containerColor = colors.error,contentColor = colors.onError)
-                         else ButtonDefaults.buttonColors()) { Text(yes) }
-        },
-        dismissButton = { TextButton(onClick = dismiss,modifier = Modifier.heightIn(min = 48.dp)) { Text(no) } })
-}
-
 @Composable fun Field(label: String, value: String, modifier: Modifier = Modifier,
                       issue: String? = null, single: Boolean = true, change: (String) -> Unit) {
     OutlinedTextField(value,change,modifier.fillMaxWidth(), label = { Text(label) },singleLine = single,
@@ -214,6 +198,7 @@ private class PrivateInput(context: android.content.Context) : EditText(context)
                             multi: Boolean = false,change: (String) -> Unit) {
     val session = vm
     val visible = ui.reveal == tag
+    val blocked = LocalModalBlocked.current
     val color = colors.onSurface.toArgb()
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(colors.surface,round).border(if (focused) 2.dp else 1.dp,
@@ -234,6 +219,12 @@ private class PrivateInput(context: android.content.Context) : EditText(context)
                     setOnFocusChangeListener { _, on -> focused = on }
                 }
             }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), update = { field ->
+                // Native EditTexts are separate accessibility nodes outside
+                // Compose semantics. Exclude them while a modal owns input.
+                field.importantForAccessibility = if (blocked) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                field.isFocusableInTouchMode = !blocked
+                field.isFocusable = !blocked
                 field.setTextColor(color)
                 field.send = change
                 field.binding = true

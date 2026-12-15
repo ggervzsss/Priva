@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams
-import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -33,16 +32,13 @@ class WindowPrivacyTest {
         rule.waitForIdle()
         assertNull(session.now.error)
     }
-    private fun modal() = WindowInspector.getGlobalWindowViews().single {
-        it !== rule.activity.window.decorView && it.hasWindowFocus()
-    }
     private fun secure(view: View) {
         val params = view.layoutParams as LayoutParams
         assertTrue(params.flags and LayoutParams.FLAG_SECURE != 0)
         if (params.flags and LayoutParams.FLAG_DIM_BEHIND != 0) assertTrue(params.dimAmount <= .27f)
     }
 
-    // Draw the QA views only. Android owns the actual system scrim and biometric UI.
+    // Draw the QA window only. Android owns the biometric UI.
     private fun render(name: String, dialog: Boolean = false, privacy: Boolean = false) {
         rule.waitForIdle()
         val bitmap = rule.runOnIdle {
@@ -52,16 +48,8 @@ class WindowPrivacyTest {
             val canvas = Canvas(image)
             root.draw(canvas)
             if (dialog) {
-                assertFalse(rule.activity.hasWindowFocus())
+                assertTrue(rule.activity.hasWindowFocus())
                 assertNull(session.now.reveal)
-                val other = modal()
-                secure(other)
-                val location = IntArray(2)
-                val origin = IntArray(2)
-                root.getLocationOnScreen(origin)
-                other.getLocationOnScreen(location)
-                canvas.translate((location[0]-origin[0]).toFloat(),(location[1]-origin[1]).toFloat())
-                other.draw(canvas)
             }
             image
         }
@@ -99,8 +87,9 @@ class WindowPrivacyTest {
         rule.onNodeWithContentDescription("Reveal Password").assertExists()
         choose("Delete account")
         render("delete",dialog = true)
-        // An unregistered window must conceal both the activity and its dialog.
-        val original = rule.runOnIdle { modal() }
+        // The cover must sit above the whole Compose tree, including the dialog.
+        rule.onNodeWithContentDescription("Edit").assertDoesNotExist()
+        rule.runOnIdle { assertSame(cover,root.getChildAt(root.childCount - 1)) }
         val outside = rule.runOnIdle {
             android.app.Dialog(rule.activity).apply {
                 window!!.addFlags(LayoutParams.FLAG_SECURE)
@@ -109,11 +98,11 @@ class WindowPrivacyTest {
             }
         }
         try {
-            rule.waitUntil(5000) { cover.visibility == View.VISIBLE && original.alpha == 0f }
+            rule.waitUntil(5000) { cover.visibility == View.VISIBLE && !rule.activity.hasWindowFocus() }
         } finally {
             rule.runOnUiThread { outside.dismiss() }
         }
-        rule.waitUntil(5000) { cover.visibility == View.GONE && original.alpha == 1f }
+        rule.waitUntil(5000) { cover.visibility == View.GONE && rule.activity.hasWindowFocus() }
         choose("Cancel")
         icon("Back")
         icon("Settings")
@@ -152,7 +141,7 @@ class WindowPrivacyTest {
         org.junit.Assume.assumeTrue(session.eligible)
         action { set(Appearance("Light")) }
         action { create(TEST_KEY) }
-        rule.runOnIdle { session.biometric(rule.activity,enroll = true) }
+        choose("Enable")
         try {
             rule.waitUntil(10000) { !rule.activity.hasWindowFocus() && cover.visibility == View.VISIBLE }
             assertTrue(session.now.busy)
@@ -169,30 +158,78 @@ class WindowPrivacyTest {
         check(!session.now.exists)
         action { create(TEST_KEY) }
         action { dismiss() }
-        val draws = mutableListOf<Boolean>()
-        var losses = 0
-        val observer = rule.activity.window.decorView.viewTreeObserver
-        val listener = android.view.ViewTreeObserver.OnDrawListener { draws += cover.visibility == View.VISIBLE }
-        val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { if (!it) losses++ }
-        rule.runOnIdle {
-            observer.addOnDrawListener(listener)
-            observer.addOnWindowFocusChangeListener(focus)
-        }
-        try {
+        val trace = WindowTrace(rule)
+        trace.measure("Add") {
             repeat(4) {
                 icon("Add")
                 rule.onNodeWithText("Account").assertIsDisplayed()
                 androidx.test.espresso.Espresso.pressBack()
                 rule.onNodeWithContentDescription("Add").assertIsDisplayed()
             }
-        } finally {
-            rule.runOnUiThread {
-                observer.removeOnDrawListener(listener)
-                observer.removeOnWindowFocusChangeListener(focus)
+        }
+        trace.assertContinuous()
+    }
+
+    @Test fun confirmationContinuity() {
+        check(!session.now.exists)
+        val trace = WindowTrace(rule)
+        trace.measure("Biometric offer") {
+            action { create(TEST_KEY) }
+            if (session.now.offerBio) choose("Maybe later")
+        }
+        action { save(samples().first(),false) {} }
+        action { dismiss() }
+        icon("Add")
+        choose("Account")
+        choose("Google")
+        trace.measure("Discard") {
+            icon("Back")
+            choose("Keep editing")
+            icon("Back")
+            choose("Discard changes")
+        }
+        choose("Personal")
+        trace.measure("First copy") {
+            repeat(2) {
+                icon("Reveal Password")
+                icon("Copy password for Google, Personal")
+                rule.onNodeWithText("Before you copy").assertIsDisplayed()
+                assertNull(session.now.reveal)
+                choose("Cancel")
             }
         }
-        assertTrue("focus losses=$losses, shield frames=${draws.count { it }}/${draws.size}",
-            losses == 0 && draws.isNotEmpty() && draws.none { it })
+        trace.measure("Delete") {
+            repeat(2) {
+                choose("Delete account")
+                choose("Cancel")
+            }
+        }
+        trace.assertContinuous()
+    }
+
+    @Test fun interruptedConfirmation() {
+        check(!session.now.exists)
+        action { set(Appearance("Dark",solid = true,reduced = true)) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        action { save(samples().first(),false) {} }
+        choose("Personal")
+        val trace = WindowTrace(rule)
+        trace.measure("Reduced motion") {
+            choose("Delete account")
+            render("reduceddelete",dialog = true)
+            androidx.test.espresso.Espresso.pressBack()
+            rule.onNodeWithText("Delete account").assertIsDisplayed()
+        }
+        trace.assertContinuous()
+        choose("Delete account")
+        rule.onNodeWithText("Delete").assertIsDisplayed()
+        action { lock() }
+        rule.onNodeWithText("Delete").assertDoesNotExist()
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+        action { unlock(TEST_KEY) }
+        assertEquals(samples().take(1),session.now.vault!!.records)
+        rule.onNodeWithText("Delete").assertDoesNotExist()
     }
 
     @Test fun motionAndFeedback() {
