@@ -52,7 +52,9 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val session by viewModels<Session>()
-    private lateinit var cover: View
+    private lateinit var cover: PrivacyCover
+    private var focusedModal: View? = null
+    private var drawnReveal: String? = null
     private var drawnGeneration = -1L
     private val composition get() =
         findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? ComposeView
@@ -82,12 +84,16 @@ class MainActivity : ComponentActivity() {
             importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         }
         registerReceiver(screenOff,IntentFilter(Intent.ACTION_SCREEN_OFF),RECEIVER_NOT_EXPORTED)
-        cover = View(this).apply { setBackgroundColor(Ink.toArgb()); isClickable = true }
+        cover = PrivacyCover(this)
         setContent {
             val s by session.ui.collectAsStateWithLifecycle()
             PrivaTheme(s.appearance) {
                 val light = !dark
+                val top = colors.background.toArgb()
+                val bottom = if (s.appearance.solid) top else colors.surfaceContainerHigh.toArgb()
                 SideEffect {
+                    cover.setPalette(top,bottom)
+                    drawnReveal = s.reveal
                     drawnGeneration = s.generation
                     WindowCompat.getInsetsController(window,window.decorView).apply {
                         isAppearanceLightStatusBars = light
@@ -114,14 +120,33 @@ class MainActivity : ComponentActivity() {
         if (::cover.isInitialized) cover.visibility = View.VISIBLE
         session.hide()
     }
+    private fun modalHasFocus() = focusedModal?.let { it.isAttachedToWindow && it.hasWindowFocus() } == true
+
+    internal fun modalFocus(root: View, focused: Boolean) {
+        if (root === window.decorView) return
+        if (focused) {
+            focusedModal = root
+            session.checkExpiry()
+            session.hide()
+            cover.post { showIfActive() }
+        } else if (focusedModal === root) {
+            focusedModal = null
+            if (!hasWindowFocus()) conceal()
+        }
+    }
+
     private fun showIfActive() {
-        if (::cover.isInitialized && drawnGeneration == session.now.generation &&
-            hasWindowFocus() && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            && !getSystemService(KeyguardManager::class.java).isDeviceLocked) cover.visibility = View.GONE
+        if (!::cover.isInitialized || drawnGeneration != session.now.generation ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+            getSystemService(KeyguardManager::class.java).isDeviceLocked) return
+        if (hasWindowFocus() || (modalHasFocus() && drawnReveal == null && session.now.reveal == null))
+            cover.visibility = View.GONE
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) conceal() else {
+        if (!hasFocus) {
+            if (modalHasFocus() && drawnReveal == null) session.hide() else conceal()
+        } else {
             session.checkExpiry()
             cover.post { showIfActive() }
         }
@@ -143,6 +168,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (getSystemService(KeyguardManager::class.java).isDeviceLocked) session.lock()
         session.checkExpiry()
+        cover.post { showIfActive() }
     }
     override fun onDestroy() { unregisterReceiver(screenOff); super.onDestroy() }
 }
@@ -151,7 +177,7 @@ class MainActivity : ComponentActivity() {
     val s = ui
     val session = vm
     val activity = LocalActivity.current as MainActivity
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Column(Modifier.fillMaxSize().vaultCanvas().windowInsetsPadding(WindowInsets.safeDrawing)) {
         if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (s.error != null || s.notice != null) {
             val error = s.error != null

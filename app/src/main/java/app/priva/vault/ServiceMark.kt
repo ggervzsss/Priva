@@ -90,3 +90,10 @@ private val monograms = listOf(0xff1553c4,0xff6734b5,0xff066753,0xff9b2e50,0xffa
             lineHeight = with(LocalDensity.current) { (size*.7f).toSp() }),maxLines = 1)
     }
 }
+
+@Composable internal fun ServiceMedallion(service: Service, size: Dp) {
+    Box(Modifier.size(size).raised(CircleShape,3).background(colors.surface,CircleShape),
+        contentAlignment = Alignment.Center) {
+        ServiceMark(service,size * .66f)
+    }
+}

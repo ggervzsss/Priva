@@ -41,8 +41,17 @@ import androidx.compose.foundation.selection.toggleable
     Page("Settings",back) {
         Panel {
             Option(Icons.Outlined.Shield,"Security","Unlock methods and automatic locking") { go("security") }
+        }
+        Gap()
+        Panel {
             Option(Icons.Outlined.Backup,"Backup & restore","Export or import an encrypted file") { go("backup") }
+        }
+        Gap()
+        Panel {
             Option(Icons.Outlined.Palette,"Appearance","Color, surfaces and motion") { go("appearance") }
+        }
+        Gap()
+        Panel {
             Option(Icons.Outlined.Info,"About","Offline help, version and licenses") { go("help") }
         }
         Gap(22)
@@ -123,11 +132,13 @@ import androidx.compose.foundation.selection.toggleable
             Toggle("Solid surfaces",a.solid) { session.set(a.copy(solid = it)) }
             Toggle("Reduce motion",a.reduced) { session.set(a.copy(reduced = it)) }
         }
+        Gap()
+        Note("Solid surfaces replaces the glass finish with opaque colors.")
     }
 }
 @Composable fun Help(back: () -> Unit,go: (String) -> Unit) {
     Page("About Priva",back) {
-        Mark(52.dp)
+        Seal(72.dp)
         Heading("Priva " + BuildConfig.VERSION_NAME)
         Text("Your vault stays on this device. No account or connection is needed.")
         Heading("Find and copy")

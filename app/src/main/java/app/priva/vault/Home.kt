@@ -160,7 +160,7 @@ import androidx.compose.foundation.selection.selectableGroup
     var sheet by remember { mutableStateOf(false) }
     val scroll = rememberLazyListState()
     LaunchedEffect(filter,query) { scroll.scrollToItem(0) }
-    Column(Modifier.fillMaxSize().vaultCanvas(),horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally) {
         Glass {
             Spacer(Modifier.width(10.dp))
             Mark(38.dp)
@@ -219,22 +219,30 @@ import androidx.compose.foundation.selection.selectableGroup
     if (sheet) {
         val close = { sheet = false }
         val options = @Composable {
+            SecureModalFocus(sheet = !ui.appearance.reduced)
             Column(Modifier.padding(horizontal = edge).verticalScroll(rememberScrollState())) {
                 Text("What would you like to save?",Modifier.semantics { heading() },style = type.headlineSmall)
                 Gap(16)
-                Option(Icons.Outlined.Person,"Account","Email, username and password.") { close(); go("new/account") }
-                HorizontalDivider(color = colors.outlineVariant)
-                Option(Icons.Outlined.DataObject,"Developer secret","API keys and environment variables.") { close(); go("new/developer") }
+                Panel { Option(Icons.Outlined.Person,"Account","Email, username and password.") { close(); go("new/account") } }
+                Gap(10)
+                Panel { Option(Icons.Outlined.DataObject,"Developer secret","API keys and environment variables.") { close(); go("new/developer") } }
                 Gap(20)
             }
         }
         if (ui.appearance.reduced) {
             Dialog(close,DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)) {
-                Surface(shape = round) { Column { Gap(20); options() } }
+                Surface(shape = RoundedCornerShape(28.dp),color = colors.background) { Column(Modifier.modalGlass()) { Gap(20); options() } }
             }
-        } else ModalBottomSheet(onDismissRequest = close,containerColor = colors.surface,
+        } else ModalBottomSheet(onDismissRequest = close,containerColor = colors.background,
+            contentColor = colors.onBackground,shape = RoundedCornerShape(topStart = 32.dp,topEnd = 32.dp),
+            scrimColor = if (dark) Color.Black.copy(.26f) else Ink.copy(.18f),dragHandle = null,
             properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn),
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { options() }
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.fillMaxWidth().modalGlass(),horizontalAlignment = Alignment.CenterHorizontally) {
+                BottomSheetDefaults.DragHandle()
+                options()
+            }
+        }
     }
 }
 

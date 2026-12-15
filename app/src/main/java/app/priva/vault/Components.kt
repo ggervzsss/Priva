@@ -92,24 +92,32 @@ val dark @Composable get() = colors.background.luminance() < .4
     if (s != null) Text(s,Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
         color = colors.error,style = type.bodyMedium)
 }
+@Composable private fun actionShapes() = ButtonDefaults.shapes(
+    RoundedCornerShape(24.dp),if (ui.appearance.reduced) RoundedCornerShape(24.dp) else round
+)
+
 @Composable fun Primary(text: String, icon: ImageVector? = null, action: () -> Unit) {
-    Button(onClick = action,enabled = !ui.busy,modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),shape = round) {
+    Button(onClick = action,enabled = !ui.busy,modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),shapes = actionShapes()) {
         if (icon != null) { Icon(icon,null); Spacer(Modifier.width(10.dp)) }
         Text(text,style = type.titleMedium,textAlign = TextAlign.Center)
     }
 }
 @Composable fun Alternative(text: String, action: () -> Unit) {
-    OutlinedButton(onClick = action,enabled = !ui.busy,modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),shape = round) {
+    OutlinedButton(onClick = action,enabled = !ui.busy,modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).frosted(RoundedCornerShape(24.dp)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onPrimaryContainer),
+        border = null,shapes = actionShapes()) {
         Text(text,style = type.titleMedium)
     }
 }
 @Composable fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(),shape = round,color = colors.surface) { Column(content = content) }
+    Surface(Modifier.fillMaxWidth().raised(round,3),shape = round,color = colors.surface) { Column(content = content) }
 }
 @Composable fun Option(icon: ImageVector,title: String,sub: String? = null,click: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button,onClick = click).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Icon(icon,null,tint = colors.primary)
+        Box(Modifier.size(44.dp).frosted(CircleShape),contentAlignment = Alignment.Center) {
+            Icon(icon,null,tint = colors.primary)
+        }
         Column(Modifier.weight(1f)) {
             Text(title,style = type.titleMedium)
             if (sub != null) { Gap(3); Note(sub) }
@@ -119,7 +127,11 @@ val dark @Composable get() = colors.background.luminance() < .4
 }
 @Composable fun Top(title: String,back: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     Glass {
-        Action(Icons.AutoMirrored.Outlined.ArrowBack,"Back",click = back)
+        IconButton(onClick = back,modifier = Modifier.size(48.dp)) {
+            Box(Modifier.size(38.dp).frosted(CircleShape),contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back",tint = colors.onSurface)
+            }
+        }
         Text(title,Modifier.weight(1f).padding(horizontal = 6.dp).semantics { heading() },style = type.titleLarge)
         actions()
     }
@@ -132,11 +144,19 @@ val dark @Composable get() = colors.background.luminance() < .4
     }
 }
 @Composable fun Confirm(title: String, body: String, yes: String, no: String, cancel: () -> Unit,
-                        danger: Boolean = false, accept: () -> Unit) {
+                        danger: Boolean = false, dismiss: () -> Unit = cancel, accept: () -> Unit) {
     AlertDialog(onDismissRequest = cancel,properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        containerColor = colors.surface, title = { Text(title) },text = { Text(body) },
-        confirmButton = { TextButton(onClick = accept) { Text(yes,color = if (danger) colors.error else colors.primary) } },
-        dismissButton = { TextButton(onClick = cancel) { Text(no) } })
+        shape = RoundedCornerShape(28.dp),containerColor = colors.surface,tonalElevation = 0.dp,
+        title = {
+            SecureModalFocus()
+            Text(title,style = type.headlineSmall)
+        },text = { Text(body,style = type.bodyLarge,color = colors.onSurfaceVariant) },
+        confirmButton = {
+            Button(onClick = accept,shapes = actionShapes(),modifier = Modifier.heightIn(min = 48.dp),
+                colors = if (danger) ButtonDefaults.buttonColors(containerColor = colors.error,contentColor = colors.onError)
+                         else ButtonDefaults.buttonColors()) { Text(yes) }
+        },
+        dismissButton = { TextButton(onClick = dismiss,modifier = Modifier.heightIn(min = 48.dp)) { Text(no) } })
 }
 
 @Composable fun Field(label: String, value: String, modifier: Modifier = Modifier,
@@ -144,7 +164,8 @@ val dark @Composable get() = colors.background.luminance() < .4
     OutlinedTextField(value,change,modifier.fillMaxWidth(), label = { Text(label) },singleLine = single,
         isError = issue != null,shape = round,keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
             platformImeOptions = PlatformImeOptions(privateImeOptions = "noPersonalizedLearning")),
-        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = colors.surface,focusedContainerColor = colors.surface))
+        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = colors.surface,focusedContainerColor = colors.surface,
+            unfocusedBorderColor = colors.outline,unfocusedLabelColor = colors.onSurfaceVariant))
     Problem(issue)
 }
 

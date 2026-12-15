@@ -38,8 +38,14 @@ import java.time.format.DateTimeFormatter
 @Composable fun BackupPage(v: Vault,back: () -> Unit,go: (String) -> Unit) {
     val activity = LocalActivity.current as MainActivity
     Page("Backup & restore",back) {
-        Heading(if (v.revision != v.backedUp) "Changes since last backup" else "No changes since last backup")
-        Note(v.lastExport?.let { "Last verified backup on " + localTime(it) } ?: "No verified backup on this device.")
+        Column(Modifier.fillMaxWidth().frosted(RoundedCornerShape(24.dp)).padding(18.dp)) {
+            Icon(Icons.Outlined.Backup,null,Modifier.size(32.dp),tint = colors.primary)
+            Gap()
+            Text(if (v.revision != v.backedUp) "Changes since last backup" else "No changes since last backup",
+                style = type.titleLarge,modifier = Modifier.semantics { heading() })
+            Gap(6)
+            Note(v.lastExport?.let { "Last verified backup on " + localTime(it) } ?: "No verified backup on this device.")
+        }
         Gap(24)
         Panel {
             Option(Icons.Outlined.SaveAlt,"Export encrypted backup","Save a snapshot to Downloads/Priva.") { go("export") }

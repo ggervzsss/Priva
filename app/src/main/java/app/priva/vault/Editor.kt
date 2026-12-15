@@ -38,6 +38,7 @@ import androidx.compose.foundation.selection.selectable
 @Composable fun PickerPage(dev: Boolean, back: () -> Unit, select: (Service) -> Unit) {
     var q by remember { mutableStateOf("") }
     val entries = if (dev) Catalog.developer + Catalog.accounts else Catalog.accounts + Catalog.developer
+    val columns = if (LocalDensity.current.fontScale > 1.25f) 2 else 3
     val visible = entries.filter { q.trim().lowercase() in it.search }
     val state = rememberLazyListState()
     LaunchedEffect(q) { state.scrollToItem(0) }
@@ -55,10 +56,10 @@ import androidx.compose.foundation.selection.selectable
             }
             visible.groupBy { it.category }.forEach { (name,items) ->
                 item { Heading(name) }
-                items(items.chunked(3)) { row ->
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(items.chunked(columns)) { row ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max),horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { service ->
-                            Column(Modifier.weight(1f).padding(vertical = 3.dp).clip(round).background(colors.surface)
+                            Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).raised(round,3).clip(round).background(colors.surface)
                                 .clickable(role = Role.Button) { select(service) }.padding(vertical = 16.dp,horizontal = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 ServiceMark(service)
@@ -66,7 +67,7 @@ import androidx.compose.foundation.selection.selectable
                                 Text(service.name,style = type.labelLarge,textAlign = TextAlign.Center)
                             }
                         }
-                        repeat(3-row.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(columns-row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -122,10 +123,10 @@ private val environments = listOf("Development","Test","Staging","Production")
         }
         Top(title,::leave)
         Column(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth().verticalScroll(scroll).padding(edge)) {
-            Panel {
-                Row(Modifier.fillMaxWidth().clickable { session.hide(); picker = true }.padding(16.dp),
+            Box(Modifier.fillMaxWidth().frosted(RoundedCornerShape(24.dp))) {
+                Row(Modifier.fillMaxWidth().clickable { session.hide(); picker = true }.padding(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ServiceMark(draft.service)
+                    ServiceMedallion(draft.service,56.dp)
                     Column(Modifier.weight(1f)) { Note("Service"); Text(draft.serviceName,style = type.titleMedium) }
                     Icon(Icons.Outlined.SwapHoriz,"Change service",tint = colors.primary)
                 }
@@ -214,12 +215,13 @@ private val environments = listOf("Development","Test","Staging","Production")
         }
     }
     if (discard) Confirm("Discard changes?","Your unsaved changes will be lost.","Discard changes","Keep editing",
-        { discard = false },true,back)
+        { discard = false },danger = true,accept = back)
     duplicate?.let { match ->
-        AlertDialog(onDismissRequest = { duplicate = null },properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-            title = { Text("Similar item found") }, text = {
-                Text(match.title + " / " + match.summary + " already exists. Saving another keeps both items.")
-            }, confirmButton = { TextButton(onClick = { duplicate = null; save() }) { Text("Save another") } },
-            dismissButton = { TextButton(onClick = { duplicate = null; open(match.id) }) { Text("Review existing") } })
+        Confirm("Similar item found",match.title + " / " + match.summary +
+            " already exists. Saving another keeps both items.","Save another","Review existing",
+            cancel = { duplicate = null },dismiss = { duplicate = null; open(match.id) }) {
+            duplicate = null
+            save()
+        }
     }
 }

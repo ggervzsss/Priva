@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable internal fun Modifier.vaultCanvas(): Modifier {
     if (ui.appearance.solid) return background(colors.background)
-    val bottom = colors.outline.copy(if (dark) .14f else .28f)
+    val bottom = colors.outline.copy(if (dark) .14f else .20f)
     return background(colors.background).background(Brush.verticalGradient(
         0f to colors.surface.copy(.5f), .49f to Color.Transparent, 1f to bottom))
 }
@@ -65,4 +65,19 @@ import androidx.compose.ui.unit.dp
             Color.White.copy(edge*.92f))),shape)
         .padding(1.dp).border(1.dp,Brush.verticalGradient(listOf(Color.White.copy(edge*.69f),
             Color.Transparent,colors.outline.copy(.14f))),RoundedCornerShape(33.dp))
+}
+
+// The material is composited over theme colors only. Values live on opaque inner surfaces.
+@Composable internal fun Modifier.modalGlass(): Modifier {
+    if (ui.appearance.solid) return background(colors.surfaceContainer)
+    return background(Brush.linearGradient(listOf(colors.primaryContainer,colors.background,
+        colors.surfaceContainerHigh))).glassTint(header = true)
+}
+
+@Composable internal fun Modifier.frosted(shape: Shape): Modifier {
+    if (ui.appearance.solid) return clip(shape).background(colors.surfaceContainerHigh)
+    val reflection = if (dark) .26f else .95f
+    return clip(shape).modalGlass().border(1.dp, Brush.verticalGradient(listOf(
+        Color.White.copy(reflection),colors.outline.copy(.12f),Color.White.copy(reflection*.7f)
+    )),shape)
 }

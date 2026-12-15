@@ -36,22 +36,12 @@ import kotlinx.coroutines.delay
 const val phraseHelp = "Use 15–128 characters. Try several unrelated words. Spaces count."
 const val clipHelp = "Your keyboard or another app may keep copied text. Paste only where you trust."
 
-@Composable fun VaultSeal() {
-    val primary = colors.primary
-    val container = colors.primaryContainer
-    Box(Modifier.size(176.dp,158.dp),contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val center = androidx.compose.ui.geometry.Offset(size.width/2,size.height/2)
-            for (i in 0..3) {
-                val radius = size.height * (.48f - .054f*i)
-                drawCircle(container.copy(alpha = .28f + .13f*i),radius,center)
-                drawCircle(primary.copy(alpha = .1f),radius,center,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-            }
-        }
-        Mark(86.dp)
+@Composable internal fun Seal(size: Dp) {
+    Box(Modifier.size(size).raised(CircleShape,6).frosted(CircleShape),contentAlignment = Alignment.Center) {
+        Mark(size * .62f)
     }
 }
+
 @Composable fun Welcome() {
     val session = vm
     val activity = LocalActivity.current as MainActivity
@@ -71,7 +61,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
         val compact = maxHeight < 520.dp
         val msg = @Composable {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                VaultSeal()
+                Seal(134.dp)
                 Gap(16)
                 Text("Priva",style = type.displaySmall)
                 Gap(10)
@@ -81,9 +71,11 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
         }
         val buttons = @Composable {
             Column(Modifier.widthIn(max = 420.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-                Primary("Create vault",Icons.Outlined.Add) { creating = true }
-                Gap()
-                Alternative("Restore backup") { activity.pick() }
+                Column(Modifier.fillMaxWidth().dockGlass().padding(12.dp)) {
+                    Primary("Create vault",Icons.Outlined.Add) { creating = true }
+                    Gap()
+                    Alternative("Restore backup") { activity.pick() }
+                }
                 Gap(20)
                 Text("Priva can’t email you a reset link.\nKeep your passphrase somewhere safe.",
                     style = type.bodyMedium,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
@@ -156,12 +148,12 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
         }
     } else Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 440.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-            Mark(64.dp)
+            Seal(104.dp)
             Gap(18)
             Text("Unlock Priva",style = type.headlineMedium)
             if (ui.incoming != null) { Gap(); Note("Unlock this vault before importing the backup.") }
             Gap(28)
-            Verify("Unlock")
+            Column(Modifier.fillMaxWidth().dockGlass().padding(16.dp)) { Verify("Unlock") }
             Gap()
             TextButton(onClick = { help = true }) { Text("Can’t unlock?") }
         }

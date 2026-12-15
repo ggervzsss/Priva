@@ -1,0 +1,167 @@
+package app.priva.vault
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager.LayoutParams
+import android.view.inspector.WindowInspector
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+/** Real activity and window stack, never a replacement composition or a personal vault. */
+class WindowPrivacyTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext.also {
+        check(it.packageName == QA_ID)
+    }
+    private val session get() = ViewModelProvider(rule.activity)[Session::class.java]
+    private val root get() = rule.activity.findViewById<ViewGroup>(android.R.id.content)
+    private val cover get() = (0 until root.childCount).map(root::getChildAt).filterIsInstance<PrivacyCover>().single()
+    private fun icon(name: String) = rule.onNodeWithContentDescription(name).performClick()
+    private fun choose(text: String) = rule.onNode(hasText(text) and hasClickAction()).performClick()
+    private fun action(block: Session.() -> Unit) {
+        rule.runOnIdle { session.block() }
+        rule.waitUntil(30000) { !session.now.busy }
+        rule.waitForIdle()
+        assertNull(session.now.error)
+    }
+    private fun modal() = WindowInspector.getGlobalWindowViews().single {
+        it !== rule.activity.window.decorView && it.hasWindowFocus()
+    }
+    private fun secure(view: View) {
+        val params = view.layoutParams as LayoutParams
+        assertTrue(params.flags and LayoutParams.FLAG_SECURE != 0)
+        if (params.flags and LayoutParams.FLAG_DIM_BEHIND != 0) assertTrue(params.dimAmount <= .27f)
+    }
+
+    // Draw the QA views only. Android owns the actual system scrim and biometric UI.
+    private fun render(name: String, dialog: Boolean = false, privacy: Boolean = false) {
+        rule.waitForIdle()
+        val bitmap = rule.runOnIdle {
+            assertEquals(name,privacy,cover.visibility == View.VISIBLE)
+            secure(rule.activity.window.decorView)
+            val image = Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(image)
+            root.draw(canvas)
+            if (dialog) {
+                assertFalse(rule.activity.hasWindowFocus())
+                assertNull(session.now.reveal)
+                val other = modal()
+                secure(other)
+                val location = IntArray(2)
+                val origin = IntArray(2)
+                root.getLocationOnScreen(origin)
+                other.getLocationOnScreen(location)
+                canvas.translate((location[0]-origin[0]).toFloat(),(location[1]-origin[1]).toFloat())
+                other.draw(canvas)
+            }
+            image
+        }
+        File(context.cacheDir,"ui-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
+        bitmap.recycle()
+    }
+
+    @Test fun windows() {
+        check(!session.now.exists)
+        action { set(Appearance("Light")) }
+        render("welcome")
+        action { create(TEST_KEY) }
+        if (session.now.offerBio) {
+            render("offer",dialog = true)
+            choose("Maybe later")
+        }
+        action { save(samples().first(),false) {} }
+        action { dismiss() }
+        icon("Add")
+        rule.onNodeWithText("Account").assertIsDisplayed()
+        render("add",dialog = true)
+        choose("Account")
+        choose("Google")
+        render("editor")
+        icon("Back")
+        render("discard",dialog = true)
+        choose("Discard changes")
+        choose("Personal")
+        render("detail")
+        icon("Reveal Password")
+        assertNotNull(session.now.reveal)
+        icon("Copy password for Google, Personal")
+        render("copy",dialog = true)
+        choose("Cancel")
+        rule.onNodeWithContentDescription("Reveal Password").assertExists()
+        choose("Delete account")
+        render("delete",dialog = true)
+        // An unregistered window must conceal both the activity and its dialog.
+        val original = rule.runOnIdle { modal() }
+        val outside = rule.runOnIdle {
+            android.app.Dialog(rule.activity).apply {
+                window!!.addFlags(LayoutParams.FLAG_SECURE)
+                setContentView(View(rule.activity))
+                show()
+            }
+        }
+        try {
+            rule.waitUntil(5000) { cover.visibility == View.VISIBLE && original.alpha == 0f }
+        } finally {
+            rule.runOnUiThread { outside.dismiss() }
+        }
+        rule.waitUntil(5000) { cover.visibility == View.GONE && original.alpha == 1f }
+        choose("Cancel")
+        icon("Back")
+        icon("Settings")
+        render("settings")
+        choose("Backup & restore")
+        render("backup")
+        icon("Back")
+        choose("Security")
+        render("security")
+        icon("Back")
+        choose("Appearance")
+        render("appearance")
+        action { set(Appearance("Dark",reduced = true)) }
+        render("dark")
+        icon("Back")
+        icon("Back")
+        icon("Add")
+        render("reduced",dialog = true)
+        choose("Developer secret")
+        icon("Back")
+        action { set(Appearance("Light")) }
+        icon("Lock now")
+        render("locked")
+        action { unlock(TEST_KEY) }
+        icon("Add")
+        render("reopened",dialog = true)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertNull(session.now.vault)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+    }
+
+    // No touch or biometric enrollment required. A lock cancels the temporary prompt.
+    @Test fun biometricCover() {
+        check(!session.now.exists)
+        org.junit.Assume.assumeTrue(session.eligible)
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        rule.runOnIdle { session.biometric(rule.activity,enroll = true) }
+        try {
+            rule.waitUntil(10000) { !rule.activity.hasWindowFocus() && cover.visibility == View.VISIBLE }
+            assertTrue(session.now.busy)
+            render("biometric",privacy = true)
+        } finally {
+            rule.runOnUiThread { session.lock() }
+        }
+        rule.waitUntil(10000) { rule.activity.hasWindowFocus() && cover.visibility == View.GONE }
+        assertFalse(session.now.bioEnabled)
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+    }
+}

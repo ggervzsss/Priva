@@ -1,10 +1,10 @@
-# Priva 1.0.1
+# Priva 1.0.2
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
 
-Version 1.0.1 (5) adds the [glass search dock, favorite shortcuts and offline catalog icons](verification/home/README.md). This is a personal build. Independent human cryptographic review is deferred. No public rollout has taken place. Use synthetic data for verification. See [1.0.0 results](verification/stable/RESULTS.md), [signing and recovery](verification/stable/SIGNING.md), [RC1](verification/rc1/README.md), [Beta](verification/beta/README.md) and the [preview report](verification/RESULTS.md).
+Version 1.0.2 (6) extends the [home screen](verification/home/README.md) appearance to the rest of the app. [Window tests and sample views](verification/interior/README.md) cover the new dialog and privacy behavior. This is a personal build. Independent human cryptographic review is deferred. No public rollout has taken place. Use synthetic data for verification. See [1.0.0 results](verification/stable/RESULTS.md), [signing and recovery](verification/stable/SIGNING.md), [RC1](verification/rc1/README.md), [Beta](verification/beta/README.md) and the [preview report](verification/RESULTS.md).
 
-The 1.0.1 APK and checksum are in `releases/1.0.1/`. The original 1.0.0 signed artifacts and human review ZIP are archived in `releases/1.0.0/` outside Gradle's build tree. They are excluded from source control. Run `(cd releases/1.0.0 && sha256sum -c SHA256SUMS)` to verify the local copies. The review archive includes the signed artifacts and project source. Share it privately with the selected reviewer.
+Signed APKs and checksums are archived by version in `releases/`. The original 1.0.0 signed artifacts and human review ZIP are archived in `releases/1.0.0/` outside Gradle's build tree. They are excluded from source control. Run `(cd releases/1.0.0 && sha256sum -c SHA256SUMS)` to verify the local copies. The review archive includes the signed artifacts and project source. Share it privately with the selected reviewer.
 
 ## Build
 
@@ -48,4 +48,4 @@ See [security notes](verification/SECURITY.md) and the [asset inventory](verific
 
 ## Design and review
 
-Keep [PRODUCT.md](PRODUCT.md), [DESIGN.md](DESIGN.md), the token file in `.impeccable/design.json` and the surface brief in `.impeccable/surfaces/` with the project. The [home screen report](verification/home/README.md) shows the current layout. The [original test report](verification/RESULTS.md) retains earlier phone and tablet renders. Run the additional instrumentation method `#expandedEmptyStates` to exercise empty and filtered results in an expanded window with standard and doubled text.
+Keep [PRODUCT.md](PRODUCT.md), [DESIGN.md](DESIGN.md), the token file in `.impeccable/design.json` and the surface brief in `.impeccable/surfaces/` with the project. The [home screen report](verification/home/README.md) shows the 1.0.1 layout. The [original test report](verification/RESULTS.md) retains earlier phone and tablet renders. Run the additional instrumentation method `#expandedEmptyStates` to exercise empty and filtered results in an expanded window with standard and doubled text.

@@ -64,10 +64,10 @@ import kotlinx.coroutines.delay
             item {
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    ServiceMark(item.service,56.dp)
+                    ServiceMedallion(item.service,76.dp)
                     Column(Modifier.weight(1f)) {
                         Text(item.title,style = type.headlineSmall)
-                        if (item.dev || item.title != item.serviceName) Note(item.serviceName)
+                        if (item.title != item.serviceName) Note(item.serviceName)
                         item.label?.let { Note(it) }
                     }
                 }
@@ -132,6 +132,10 @@ import kotlinx.coroutines.delay
             else Text("••••••••",Modifier.clearAndSetSemantics { stateDescription = "Hidden" },style = type.bodyLarge)
         }
         if (tag != null) Reveal(label,visible) { session.reveal(tag) }
-        Action(Icons.Outlined.ContentCopy,description,colors.primary) { copy(value) }
+        IconButton(onClick = { copy(value) },modifier = Modifier.size(48.dp)) {
+            Box(Modifier.size(40.dp).frosted(CircleShape),contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.ContentCopy,description,tint = colors.primary)
+            }
+        }
     }
 }
