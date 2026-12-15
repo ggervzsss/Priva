@@ -1,0 +1,18 @@
+.gradle/
+.idea/
+.kotlin/
+local.properties
+**/build/
+*.iml
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+keystore.properties
+signing.properties
+__pycache__/
+.impeccable/review/
+
+# Signed distribution files and private review handoffs
+/releases/

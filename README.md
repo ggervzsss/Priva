@@ -1,0 +1,51 @@
+# Priva 1.0.1
+
+A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
+
+Version 1.0.1 (5) adds the [glass search dock, favorite shortcuts and offline catalog icons](verification/home/README.md). This is a personal build. Independent human cryptographic review is deferred. No public rollout has taken place. Use synthetic data for verification. See [1.0.0 results](verification/stable/RESULTS.md), [signing and recovery](verification/stable/SIGNING.md), [RC1](verification/rc1/README.md), [Beta](verification/beta/README.md) and the [preview report](verification/RESULTS.md).
+
+The 1.0.1 APK and checksum are in `releases/1.0.1/`. The original 1.0.0 signed artifacts and human review ZIP are archived in `releases/1.0.0/` outside Gradle's build tree. They are excluded from source control. Run `(cd releases/1.0.0 && sha256sum -c SHA256SUMS)` to verify the local copies. The review archive includes the signed artifacts and project source. Share it privately with the selected reviewer.
+
+## Build
+
+From a trusted checkout on the configured Linux signing account, build an installable update with one command.
+
+```sh
+./gradlew assembleRelease
+```
+
+Install **`app/build/outputs/signed/release/Priva.apk`** after Gradle reports success. The task signs and checks the APK with the existing production identity. A fresh clone on this account needs no copied project settings or manual signing step. The build detects a complete SDK in `~/Android/Sdk` if the default system SDK is missing or incomplete. The first build may need network access for dependencies.
+
+Use `./gradlew bundleRelease` for `app/build/outputs/signed/release/Priva.aab`, or `./gradlew assembleRelease bundleRelease lintRelease` for both artifacts and lint. Each build replaces its own verified output. The separate `apk/release/` and `bundle/release/` directories contain unsigned Gradle inputs. The build does not install, archive or publish anything.
+
+On another computer, see [signing setup and recovery](verification/stable/SIGNING.md). A clone contains the public certificate. The private signing key and password stay on the authorized account. For a development build with its own application ID (`app.priva.vault.debug`), use JDK 17, Android SDK 36 and the checked-in Gradle wrapper.
+
+```sh
+./gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest
+```
+
+## Verification
+
+Device testing is scoped to Android 13 (API 33) and Android 16 (API 36). Keep future device runs on those two versions. The install range remains Android 13 and newer.
+
+The JVM suite exercises the portable format using Bouncy Castle as the test KDF. The Android tests exercise the shipped Argon2Kt implementation. The independent Python reader expects only the public synthetic records.
+
+```sh
+uv run --with 'cryptography>=44' verification/interop.py app/build/test-vectors/writer.priva.json
+```
+
+For device tests, follow the [acceptance guide](verification/ACCEPTANCE.md). It uses a dedicated QA package so an existing preview vault stays isolated. Never run instrumentation on a personal installation.
+
+## Code map
+
+- [Session](app/src/main/java/app/priva/vault/Session.kt) owns session generation, expiry, reveal, pending imports, proof of identity and mutation state.
+- [Repository](app/src/main/java/app/priva/vault/Repository.kt) serializes storage and cryptographic work. [Crypto](app/src/main/java/app/priva/vault/Crypto.kt) owns KDF and encryption contexts. [Format](app/src/main/java/app/priva/vault/Format.kt) handles bounded JSON.
+- [Model](app/src/main/java/app/priva/vault/Model.kt) contains the catalog, validation, search and conflict logic.
+- [Files](app/src/main/java/app/priva/vault/Files.kt) and [Platform](app/src/main/java/app/priva/vault/Platform.kt) isolate platform access.
+- [MainActivity](app/src/main/java/app/priva/vault/MainActivity.kt) hosts the lock boundary and navigation. Screens share the [component library](app/src/main/java/app/priva/vault/Components.kt).
+
+See [security notes](verification/SECURITY.md) and the [asset inventory](verification/ASSETS.md).
+
+## Design and review
+
+Keep [PRODUCT.md](PRODUCT.md), [DESIGN.md](DESIGN.md), the token file in `.impeccable/design.json` and the surface brief in `.impeccable/surfaces/` with the project. The [home screen report](verification/home/README.md) shows the current layout. The [original test report](verification/RESULTS.md) retains earlier phone and tablet renders. Run the additional instrumentation method `#expandedEmptyStates` to exercise empty and filtered results in an expanded window with standard and doubled text.

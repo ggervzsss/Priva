@@ -1,0 +1,19 @@
+api,device,target,driver,method,result,runner_seconds
+36,Infinix X6895,acceptance,FlowTest,accounts,pass,30.944
+36,Infinix X6895,acceptance,AcceptanceTest,afterDelay,pass,1.747
+36,Infinix X6895,acceptance,FlowTest,authorization,pass,5.301
+36,Infinix X6895,acceptance,FlowTest,backAndTheme,pass,38.227
+36,Infinix X6895,acceptance,FlowTest,developers,pass,39.06
+36,Infinix X6895,acceptance,DeviceTest,expandedEmptyStates,pass,3.005
+36,Infinix X6895,acceptance,AcceptanceTest,failedPublication,pass,1.028
+36,Infinix X6895,acceptance,AcceptanceTest,forward,pass,1.672
+36,Infinix X6895,acceptance,AcceptanceTest,inbound,pass,1.346
+36,Infinix X6895,acceptance,DeviceTest,journey,pass,15.094
+36,Infinix X6895,acceptance,AcceptanceTest,limits,pass,43.572
+36,Infinix X6895,acceptance,DeviceTest,nativeFormat,pass,2.589
+36,Infinix X6895,acceptance,AcceptanceTest,outbound,pass,1.454
+36,Infinix X6895,acceptance,FlowTest,restart,pass,4.745
+36,Infinix X6895,acceptance,AcceptanceTest,retryClock,pass,3.751
+36,Infinix X6895,acceptance,AcceptanceTest,staleOrDamagedVault,pass,1.04
+36,Infinix X6895,acceptance,DeviceTest,storage,pass,3.698
+36,Infinix X6895,acceptance,AcceptanceTest,timings,pass,38.966

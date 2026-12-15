@@ -1,0 +1,301 @@
+package app.priva.vault
+
+import android.app.Activity
+import android.app.Application
+import android.net.Uri
+import android.os.CancellationSignal
+import android.os.SystemClock.elapsedRealtime
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.security.MessageDigest
+
+data class Appearance(
+    val theme: String = "System", val dynamic: Boolean = false,
+    val solid: Boolean = false, val reduced: Boolean = false, val seconds: Int = 120
+)
+data class Ui(
+    val exists: Boolean,
+    val appearance: Appearance,
+    val vault: Vault? = null,
+    val generation: Long = 0,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val notice: String? = null,
+    val reveal: String? = null,
+    val offerBio: Boolean = false,
+    val reminder: Boolean = false,
+    val incoming: Uri? = null,
+    val backup: Backup? = null,
+    val restoreNew: Boolean = false,
+    val returnId: String? = null,
+    val verified: Boolean = false,
+    val bioEnabled: Boolean = false
+)
+
+class Session(app: Application) : AndroidViewModel(app) {
+    private val repo = VaultRepository(app,LocalFiles(app))
+    private val bio: Biometrics = StrongBiometrics(app)
+    private val copies: Copies = AndroidCopies(app)
+    private val prefs = app.getSharedPreferences("preferences",0)
+    private val state = MutableStateFlow(Ui(repo.exists(),Appearance(
+        prefs.getString("theme","System")!!, prefs.getBoolean("dynamic",false),
+        prefs.getBoolean("solid",false), prefs.getBoolean("reduced",false), prefs.getInt("seconds",120)
+    ),bioEnabled = bio.enabled))
+    val ui = state.asStateFlow()
+    val now get() = state.value
+    private var key: Key? = null
+    private var task: Job? = null
+    private var prompt: CancellationSignal? = null
+    private var revealJob: Job? = null
+    private var last = elapsedRealtime()
+    private var verificationTime = 0L
+    private var resumeItem: Pair<String,Long>? = null
+    var detail: String? = null
+    var picking = false
+    private var indexes = emptyMap<String,String>()
+    fun matches(r: Record, q: String) = q.isEmpty() || (indexes[r.id] ?: r.index()).contains(q)
+    val warned get() = prefs.getBoolean("warned",false)
+    val eligible get() = bio.available
+    fun remaining() = repo.remaining()
+    init {
+        viewModelScope.launch { runCatching { repo.cleanup() } }
+        viewModelScope.launch {
+            while (isActive) {
+                delay(250)
+                checkExpiry()
+            }
+        }
+    }
+    fun interact() { checkExpiry(); last = elapsedRealtime() }
+    fun checkExpiry() {
+        if (elapsedRealtime()-last >= now.appearance.seconds*1000L) lock()
+    }
+    fun set(a: Appearance) {
+        prefs.edit().putString("theme",a.theme).putBoolean("dynamic",a.dynamic)
+            .putBoolean("solid",a.solid).putBoolean("reduced",a.reduced).putInt("seconds",a.seconds).apply()
+        state.value = now.copy(appearance = a)
+    }
+    fun lock() {
+        last = elapsedRealtime()
+        detail?.let { resumeItem = it to last }
+        detail = null
+        verificationTime = 0L
+        prompt?.cancel()
+        prompt = null
+        task?.cancel()
+        hide()
+        indexes = emptyMap()
+        key?.close()
+        key = null
+        state.value = Ui(repo.exists(),now.appearance,generation = now.generation+1,bioEnabled = bio.enabled,
+            incoming = if (picking) now.incoming else null)
+    }
+    override fun onCleared() = lock()
+    fun hide() {
+        revealJob?.cancel()
+        state.value = now.copy(reveal = null)
+    }
+    fun reveal(name: String) {
+        val was = now.reveal
+        hide()
+        if (was != name) {
+            state.value = now.copy(reveal = name)
+            revealJob = viewModelScope.launch { delay(10000); state.value = now.copy(reveal = null) }
+        }
+    }
+    fun copy(value: String) {
+        if (key == null) return
+        prefs.edit().putBoolean("warned",true).apply()
+        try { copies.copy(value) } catch (_: Exception) { error("Couldn’t copy. Try again.") }
+    }
+    fun error(s: String?) { state.value = now.copy(error = s) }
+    fun dismiss() {
+        if (now.reminder) prefs.edit().putBoolean("reminded",true).apply()
+        state.value = now.copy(notice = null, reminder = false, offerBio = false, error = null)
+    }
+
+    private fun runTask(message: String, work: suspend () -> Unit) {
+        if (now.busy) return
+        val generation = now.generation
+        hide()
+        state.value = now.copy(busy = true,error = null,notice = null)
+        task = viewModelScope.launch {
+            try { work() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (generation == now.generation) error(when (e) {
+                    is NewerFormat -> "Open this backup with a newer version of Priva."
+                    is LimitExceeded -> "The file or vault is too large. Choose fewer items or a smaller file."
+                    else -> message
+                })
+            } finally {
+                if (generation == now.generation && prompt == null) {
+                    state.value = now.copy(busy = false, exists = repo.exists(), bioEnabled = bio.enabled)
+                } else if (generation != now.generation && now.vault == null) {
+                    // A lock can race a completed first write or passphrase change.
+                    state.value = now.copy(exists = repo.exists(), bioEnabled = bio.enabled)
+                }
+            }
+        }
+    }
+    private fun enter(open: Opened, fresh: Boolean = false) {
+        key?.close()
+        key = open.key
+        indexes = open.vault.records.associate { it.id to it.index() }
+        val id = resumeItem?.takeIf { elapsedRealtime()-it.second <= 60000 && it.first in indexes }?.first
+        resumeItem = null
+        state.value = now.copy(vault = open.vault, exists = true, offerBio = fresh && eligible,
+            bioEnabled = bio.enabled, returnId = if (now.incoming == null) id else null,
+            backup = null, restoreNew = false, verified = false)
+        last = elapsedRealtime()
+    }
+    fun create(pass: String) = runTask("Couldn’t create the vault. Check device storage and retry.") {
+        val records = now.backup?.records.orEmpty()
+        enter(repo.create(Vault(records),pass),true)
+        state.value = now.copy(incoming = null, notice = if (records.isEmpty()) null else
+            "Restored " + records.size + " items. Check your logins and developer secrets.")
+    }
+    fun unlock(pass: String, verified: (() -> Unit)? = null) =
+        runTask("Wrong passphrase or damaged vault. Check your passphrase and retry.") {
+            val opened = repo.unlock(pass)
+            if (verified == null) enter(opened)
+            else opened.use {
+                require(MessageDigest.isEqual(it.key.raw,key!!.raw))
+                verificationTime = elapsedRealtime()
+                state.value = now.copy(verified = true)
+                verified()
+            }
+        }
+    fun forgetVerification() {
+        verificationTime = 0L
+        state.value = now.copy(verified = false)
+    }
+    fun rotate(current: String, next: String, done: () -> Unit) =
+        runTask("Couldn’t change the passphrase. Check the current phrase and available storage.") {
+            repo.unlock(current).use { require(MessageDigest.isEqual(it.key.raw,key!!.raw)) }
+            val rotated = key!!.duplicate().use { repo.rotate(it,next,now.vault!!) }
+            enter(rotated,true)
+            state.value = now.copy(notice = "Passphrase changed. Older backups still use their own passphrases.")
+            done()
+        }
+    fun disableBio() {
+        runCatching { bio.disable() }.onFailure { error("Couldn’t remove biometrics. Try again.") }
+        state.value = now.copy(bioEnabled = bio.enabled)
+    }
+    fun enableBiometrics(activity: Activity, phrase: String, done: () -> Unit) =
+        runTask("Couldn’t verify your vault passphrase. Check it and retry.") {
+            repo.unlock(phrase).use { require(MessageDigest.isEqual(it.key.raw,key!!.raw)) }
+            require(!activity.isDestroyed && !activity.isFinishing)
+            done()
+            beginPrompt(activity,true,null)
+        }
+    fun biometric(activity: Activity, enroll: Boolean = false, verified: (() -> Unit)? = null) {
+        if (now.busy || (enroll && !now.offerBio)) return
+        beginPrompt(activity,enroll,verified)
+    }
+    private fun beginPrompt(activity: Activity, enroll: Boolean, verified: (() -> Unit)?) {
+        val generation = now.generation
+        val fallback = "Biometric unlock unavailable. Use your passphrase."
+        state.value = now.copy(offerBio = false, busy = true, error = null)
+        try {
+            prompt = bio.prompt(activity,if (enroll) key!!.raw else null) { raw ->
+                if (generation != now.generation) { raw?.fill(0); return@prompt }
+                prompt = null
+                state.value = now.copy(busy = false,bioEnabled = bio.enabled)
+                if (raw == null) error(fallback)
+                else if (enroll) state.value = now.copy(notice = "Biometric unlock is on.")
+                else runTask(fallback) {
+                    val opened = try { repo.biometric(raw) } finally { raw.fill(0) }
+                    if (verified == null) enter(opened)
+                    else opened.use {
+                        require(MessageDigest.isEqual(it.key.raw,key!!.raw))
+                        verificationTime = elapsedRealtime()
+                        state.value = now.copy(verified = true)
+                        verified()
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            val retired = !enroll && !bio.enabled
+            state.value = now.copy(busy = false,bioEnabled = bio.enabled,
+                error = if (retired) "Biometric unlock was reset. Use your passphrase, then enable it again in Security."
+                    else fallback)
+        }
+    }
+    private suspend fun commit(v: Vault) {
+        val old = now.vault!!
+        if (old == v) return
+        if (v.records.size > 2000) throw LimitExceeded()
+        val updated = withContext(Dispatchers.Default) { v.records.associate { it.id to it.index() } }
+        key!!.duplicate().use { repo.replace(old,v,it) }
+        indexes = updated
+        state.value = now.copy(vault = v,reminder = old.records.isEmpty() && !prefs.getBoolean("reminded",false))
+    }
+    fun save(item: Record, editing: Boolean, done: () -> Unit) =
+        runTask("Couldn’t save. Check the fields and device storage, then try again.") {
+            val v = now.vault!!
+            require(editing == v.records.any { it.id == item.id })
+            commit(v.changed(if (editing) v.records.map { if (it.id == item.id) item else it } else v.records + item))
+            done()
+        }
+    fun delete(id: String,done: () -> Unit) = runTask("Couldn’t delete. Try again.") {
+        val v = now.vault!!
+        commit(v.changed(v.records.filterNot { it.id == id }))
+        detail = null
+        done()
+    }
+    fun selected(uri: Uri?, rejected: Boolean = false) {
+        picking = false
+        resumeItem = null
+        state.value = now.copy(incoming = uri, error = if (rejected) "Choose one file from local Downloads." else null)
+    }
+    fun cancelImport() {
+        state.value = now.copy(incoming = null, backup = null, restoreNew = false, error = null)
+    }
+    fun inspect(pass: String) = runTask("Wrong passphrase or damaged backup.") {
+        val backup = try { repo.restore(now.incoming!!,pass) }
+        catch (e: IllegalStateException) {
+            if (e.message == "Use local Downloads") {
+                error("Copy the file to local Downloads first, then select it there.")
+                return@runTask
+            }
+            throw e
+        }
+        state.value = now.copy(backup = backup)
+    }
+    fun merge(plan: Merge, choices: List<Choice>) = runTask("Couldn’t import. Check the vault limits and storage.") {
+        if (now.vault == null) state.value = now.copy(restoreNew = true)
+        else {
+            require(plan.vault == now.vault)
+            val updated = withContext(Dispatchers.Default) { plan.apply(choices) }
+            commit(updated)
+            cancelImport()
+            state.value = now.copy(notice = counts(choices) + ". Check a login and a developer group.")
+        }
+    }
+    fun export(pass: String, filename: String,done: () -> Unit) =
+        runTask("Couldn’t save and verify this backup. Check storage and try again.") {
+            if (!now.verified || elapsedRealtime()-verificationTime > 120000) {
+                forgetVerification()
+                error("Verify your identity again to export.")
+                return@runTask
+            }
+            forgetVerification()
+            val v = now.vault!!
+            val (name,history) = key!!.duplicate().use { repo.export(v,it,pass,filename) }
+            state.value = now.copy(vault = history ?: v, verified = false,
+                notice = if (history == null) "Backup saved. Last backup date unavailable."
+                else "Saved $name in Downloads/Priva\n" + v.records.size + " items verified at " + localTime(history.lastExport!!))
+            done()
+        }
+}
+
+fun counts(choices: List<Choice>) =
+    "Add " + choices.count { it == Choice.Add || it == Choice.Both } +
+        ", replace " + choices.count { it == Choice.Replace } + ", skip " + choices.count { it == Choice.Skip }
+fun localTime(s: String) = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy 'at' HH:mm")
+    .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(s))
+

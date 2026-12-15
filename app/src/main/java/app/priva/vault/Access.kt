@@ -1,0 +1,180 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+package app.priva.vault
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import app.priva.vault.icons.*
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.*
+import kotlinx.coroutines.delay
+
+const val phraseHelp = "Use 15–128 characters. Try several unrelated words. Spaces count."
+const val clipHelp = "Your keyboard or another app may keep copied text. Paste only where you trust."
+
+@Composable fun VaultSeal() {
+    val primary = colors.primary
+    val container = colors.primaryContainer
+    Box(Modifier.size(176.dp,158.dp),contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val center = androidx.compose.ui.geometry.Offset(size.width/2,size.height/2)
+            for (i in 0..3) {
+                val radius = size.height * (.48f - .054f*i)
+                drawCircle(container.copy(alpha = .28f + .13f*i),radius,center)
+                drawCircle(primary.copy(alpha = .1f),radius,center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            }
+        }
+        Mark(86.dp)
+    }
+}
+@Composable fun Welcome() {
+    val session = vm
+    val activity = LocalActivity.current as MainActivity
+    var creating by remember { mutableStateOf(false) }
+    if (creating) {
+        val cancel = { creating = false; session.hide(); session.error(null) }
+        BackHandler { cancel() }
+        Page("Create vault",cancel) {
+            Gap()
+            Text("Choose a passphrase",style = type.headlineMedium)
+            Gap()
+            Text("Only this device holds your vault. If you lose it, you’ll need a backup and its passphrase.")
+            Gap(24)
+            PairFields("Vault passphrase","Create vault",session::create)
+        }
+    } else BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 520.dp
+        val msg = @Composable {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                VaultSeal()
+                Gap(16)
+                Text("Priva",style = type.displaySmall)
+                Gap(10)
+                Text("Your offline vault for logins\nand developer secrets.",style = type.bodyLarge,
+                    color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
+            }
+        }
+        val buttons = @Composable {
+            Column(Modifier.widthIn(max = 420.dp),horizontalAlignment = Alignment.CenterHorizontally) {
+                Primary("Create vault",Icons.Outlined.Add) { creating = true }
+                Gap()
+                Alternative("Restore backup") { activity.pick() }
+                Gap(20)
+                Text("Priva can’t email you a reset link.\nKeep your passphrase somewhere safe.",
+                    style = type.bodyMedium,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
+            }
+        }
+        if (maxWidth >= 700.dp) {
+            Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f),contentAlignment = Alignment.Center) { msg() }
+                Box(Modifier.weight(1f),contentAlignment = Alignment.Center) { buttons() }
+            }
+        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp,vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.weight(1f))
+            msg()
+            Gap(if (compact) 24 else 56)
+            Spacer(Modifier.weight(1f))
+            buttons()
+        }
+    }
+}
+
+@Composable fun PairFields(label: String,action: String, submit: (String) -> Unit) {
+    var pass by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    var check by remember { mutableStateOf(false) }
+    val session = vm
+    SecretField(label,pass,"first",if (check && !pass.phrase()) phraseHelp else null) { pass = it }
+    if (!check || pass.phrase()) { Gap(6); Note(phraseHelp) }
+    Gap(18)
+    SecretField("Confirm passphrase",again,"again",
+        if (check && pass != again) "Passphrases don’t match. Check both fields." else null) { again = it }
+    Gap(24)
+    Primary(action) {
+        session.hide()
+        check = true
+        if (pass.phrase() && again == pass) submit(pass)
+    }
+}
+@Composable fun Verify(action: String, after: (() -> Unit)? = null) {
+    val session = vm
+    var phrase by remember { mutableStateOf("") }
+    val activity = LocalActivity.current as MainActivity
+    var wait by remember { mutableLongStateOf(session.remaining()) }
+    LaunchedEffect(ui.busy) {
+        do {
+            wait = session.remaining()
+            delay(500)
+        } while (wait > 0)
+    }
+    SecretField("Vault passphrase",phrase,"unlock") { phrase = it }
+    Gap(18)
+    if (wait > 0) Note("Try again in " + (wait / 1000 + 1) + " seconds.")
+    else Primary(action,Icons.Outlined.LockOpen) { session.unlock(phrase,after) }
+    if (ui.bioEnabled && session.eligible) {
+        Gap()
+        Alternative("Use biometrics") { session.biometric(activity,verified = after) }
+    }
+}
+@Composable fun Locked() {
+    var help by remember { mutableStateOf(false) }
+    if (help) {
+        BackHandler { help = false }
+        Page("Can’t unlock?",{ help = false }) {
+            Text("Priva can’t reset your passphrase. If biometrics still work, unlock and export a backup with fresh verification.")
+            Gap()
+            Text("Copy an encrypted backup to another phone. Install Priva, choose Restore backup and enter the backup passphrase. Check your items there before clearing this phone.")
+            Gap()
+            Text("Clearing app data destroys the vault and any changes since export.",color = colors.error)
+        }
+    } else Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 440.dp),horizontalAlignment = Alignment.CenterHorizontally) {
+            Mark(64.dp)
+            Gap(18)
+            Text("Unlock Priva",style = type.headlineMedium)
+            if (ui.incoming != null) { Gap(); Note("Unlock this vault before importing the backup.") }
+            Gap(28)
+            Verify("Unlock")
+            Gap()
+            TextButton(onClick = { help = true }) { Text("Can’t unlock?") }
+        }
+    }
+}
+@Composable fun ChangePass(back: () -> Unit) {
+    val session = vm
+    Page("Change passphrase",back) {
+        var current by remember { mutableStateOf("") }
+        Text("This turns off biometric unlock. Existing backups keep their original passphrases.")
+        Gap(18)
+        SecretField("Current passphrase",current,"current") { current = it }
+        Gap(18)
+        PairFields("New vault passphrase","Change passphrase") { session.rotate(current,it,back) }
+    }
+}

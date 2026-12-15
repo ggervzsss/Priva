@@ -1,0 +1,578 @@
+{
+  "schemaVersion": 2,
+  "title": "Priva design system",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Cobalt",
+        "tonalRamp": [
+          "oklch(15% 0.0621 264.1)",
+          "oklch(26% 0.1195 264.1)",
+          "oklch(38% 0.1912 264.1)",
+          "oklch(49% 0.2390 264.1)",
+          "oklch(61% 0.2175 264.1)",
+          "oklch(72% 0.1673 264.1)",
+          "oklch(84% 0.0980 264.1)",
+          "oklch(95% 0.0239 264.1)"
+        ]
+      },
+      "on-primary": {
+        "role": "primary",
+        "displayName": "White",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.0)",
+          "oklch(26% 0.0000 0.0)",
+          "oklch(38% 0.0000 0.0)",
+          "oklch(49% 0.0000 0.0)",
+          "oklch(61% 0.0000 0.0)",
+          "oklch(72% 0.0000 0.0)",
+          "oklch(84% 0.0000 0.0)",
+          "oklch(95% 0.0000 0.0)"
+        ]
+      },
+      "primary-container": {
+        "role": "primary",
+        "displayName": "Frost",
+        "tonalRamp": [
+          "oklch(15% 0.0088 263.6)",
+          "oklch(26% 0.0169 263.6)",
+          "oklch(38% 0.0271 263.6)",
+          "oklch(49% 0.0338 263.6)",
+          "oklch(61% 0.0308 263.6)",
+          "oklch(72% 0.0237 263.6)",
+          "oklch(84% 0.0139 263.6)",
+          "oklch(95% 0.0034 263.6)"
+        ]
+      },
+      "on-primary-container": {
+        "role": "primary",
+        "displayName": "Deep blue",
+        "tonalRamp": [
+          "oklch(15% 0.0454 263.2)",
+          "oklch(26% 0.0873 263.2)",
+          "oklch(38% 0.1396 263.2)",
+          "oklch(49% 0.1745 263.2)",
+          "oklch(61% 0.1588 263.2)",
+          "oklch(72% 0.1222 263.2)",
+          "oklch(84% 0.0716 263.2)",
+          "oklch(95% 0.0175 263.2)"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Cool mist",
+        "tonalRamp": [
+          "oklch(15% 0.0022 264.5)",
+          "oklch(26% 0.0043 264.5)",
+          "oklch(38% 0.0069 264.5)",
+          "oklch(49% 0.0086 264.5)",
+          "oklch(61% 0.0078 264.5)",
+          "oklch(72% 0.0060 264.5)",
+          "oklch(84% 0.0035 264.5)",
+          "oklch(95% 0.0009 264.5)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.0)",
+          "oklch(26% 0.0000 0.0)",
+          "oklch(38% 0.0000 0.0)",
+          "oklch(49% 0.0000 0.0)",
+          "oklch(61% 0.0000 0.0)",
+          "oklch(72% 0.0000 0.0)",
+          "oklch(84% 0.0000 0.0)",
+          "oklch(95% 0.0000 0.0)"
+        ]
+      },
+      "on-surface": {
+        "role": "neutral",
+        "displayName": "Midnight",
+        "tonalRamp": [
+          "oklch(15% 0.0148 264.9)",
+          "oklch(26% 0.0284 264.9)",
+          "oklch(38% 0.0454 264.9)",
+          "oklch(49% 0.0568 264.9)",
+          "oklch(61% 0.0517 264.9)",
+          "oklch(72% 0.0397 264.9)",
+          "oklch(84% 0.0233 264.9)",
+          "oklch(95% 0.0057 264.9)"
+        ]
+      },
+      "on-surface-variant": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "tonalRamp": [
+          "oklch(15% 0.0121 260.0)",
+          "oklch(26% 0.0232 260.0)",
+          "oklch(38% 0.0372 260.0)",
+          "oklch(49% 0.0465 260.0)",
+          "oklch(61% 0.0423 260.0)",
+          "oklch(72% 0.0325 260.0)",
+          "oklch(84% 0.0190 260.0)",
+          "oklch(95% 0.0046 260.0)"
+        ]
+      },
+      "surface-container": {
+        "role": "neutral",
+        "displayName": "Ice",
+        "tonalRamp": [
+          "oklch(15% 0.0042 262.8)",
+          "oklch(26% 0.0081 262.8)",
+          "oklch(38% 0.0129 262.8)",
+          "oklch(49% 0.0161 262.8)",
+          "oklch(61% 0.0147 262.8)",
+          "oklch(72% 0.0113 262.8)",
+          "oklch(84% 0.0066 262.8)",
+          "oklch(95% 0.0016 262.8)"
+        ]
+      },
+      "surface-container-high": {
+        "role": "neutral",
+        "displayName": "Pale blue",
+        "tonalRamp": [
+          "oklch(15% 0.0061 264.5)",
+          "oklch(26% 0.0117 264.5)",
+          "oklch(38% 0.0186 264.5)",
+          "oklch(49% 0.0233 264.5)",
+          "oklch(61% 0.0212 264.5)",
+          "oklch(72% 0.0163 264.5)",
+          "oklch(84% 0.0096 264.5)",
+          "oklch(95% 0.0023 264.5)"
+        ]
+      },
+      "outline": {
+        "role": "neutral",
+        "displayName": "Steel",
+        "tonalRamp": [
+          "oklch(15% 0.0131 262.9)",
+          "oklch(26% 0.0252 262.9)",
+          "oklch(38% 0.0404 262.9)",
+          "oklch(49% 0.0505 262.9)",
+          "oklch(61% 0.0459 262.9)",
+          "oklch(72% 0.0353 262.9)",
+          "oklch(84% 0.0207 262.9)",
+          "oklch(95% 0.0050 262.9)"
+        ]
+      },
+      "outline-variant": {
+        "role": "neutral",
+        "displayName": "Silver",
+        "tonalRamp": [
+          "oklch(15% 0.0051 260.2)",
+          "oklch(26% 0.0099 260.2)",
+          "oklch(38% 0.0158 260.2)",
+          "oklch(49% 0.0197 260.2)",
+          "oklch(61% 0.0179 260.2)",
+          "oklch(72% 0.0138 260.2)",
+          "oklch(84% 0.0081 260.2)",
+          "oklch(95% 0.0020 260.2)"
+        ]
+      },
+      "production": {
+        "role": "secondary",
+        "displayName": "Peach",
+        "tonalRamp": [
+          "oklch(15% 0.0114 68.4)",
+          "oklch(26% 0.0220 68.4)",
+          "oklch(38% 0.0352 68.4)",
+          "oklch(49% 0.0439 68.4)",
+          "oklch(61% 0.0400 68.4)",
+          "oklch(72% 0.0308 68.4)",
+          "oklch(84% 0.0180 68.4)",
+          "oklch(95% 0.0044 68.4)"
+        ]
+      },
+      "on-production": {
+        "role": "secondary",
+        "displayName": "Amber",
+        "tonalRamp": [
+          "oklch(15% 0.0291 54.3)",
+          "oklch(26% 0.0559 54.3)",
+          "oklch(38% 0.0894 54.3)",
+          "oklch(49% 0.1118 54.3)",
+          "oklch(61% 0.1017 54.3)",
+          "oklch(72% 0.0782 54.3)",
+          "oklch(84% 0.0458 54.3)",
+          "oklch(95% 0.0112 54.3)"
+        ]
+      },
+      "dark-primary": {
+        "role": "primary",
+        "displayName": "Cornflower (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0218 265.9)",
+          "oklch(26% 0.0418 265.9)",
+          "oklch(38% 0.0669 265.9)",
+          "oklch(49% 0.0837 265.9)",
+          "oklch(61% 0.0761 265.9)",
+          "oklch(72% 0.0586 265.9)",
+          "oklch(84% 0.0343 265.9)",
+          "oklch(95% 0.0084 265.9)"
+        ]
+      },
+      "dark-on-primary": {
+        "role": "primary",
+        "displayName": "Deep navy (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0278 260.8)",
+          "oklch(26% 0.0534 260.8)",
+          "oklch(38% 0.0854 260.8)",
+          "oklch(49% 0.1068 260.8)",
+          "oklch(61% 0.0972 260.8)",
+          "oklch(72% 0.0747 260.8)",
+          "oklch(84% 0.0438 260.8)",
+          "oklch(95% 0.0107 260.8)"
+        ]
+      },
+      "dark-primary-container": {
+        "role": "primary",
+        "displayName": "Marine (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0268 262.8)",
+          "oklch(26% 0.0515 262.8)",
+          "oklch(38% 0.0825 262.8)",
+          "oklch(49% 0.1031 262.8)",
+          "oklch(61% 0.0938 262.8)",
+          "oklch(72% 0.0722 262.8)",
+          "oklch(84% 0.0423 262.8)",
+          "oklch(95% 0.0103 262.8)"
+        ]
+      },
+      "dark-on-primary-container": {
+        "role": "primary",
+        "displayName": "Frost (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0088 263.6)",
+          "oklch(26% 0.0169 263.6)",
+          "oklch(38% 0.0271 263.6)",
+          "oklch(49% 0.0338 263.6)",
+          "oklch(61% 0.0308 263.6)",
+          "oklch(72% 0.0237 263.6)",
+          "oklch(84% 0.0139 263.6)",
+          "oklch(95% 0.0034 263.6)"
+        ]
+      },
+      "dark-background": {
+        "role": "neutral",
+        "displayName": "Near black (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0084 264.5)",
+          "oklch(26% 0.0162 264.5)",
+          "oklch(38% 0.0259 264.5)",
+          "oklch(49% 0.0324 264.5)",
+          "oklch(61% 0.0295 264.5)",
+          "oklch(72% 0.0227 264.5)",
+          "oklch(84% 0.0133 264.5)",
+          "oklch(95% 0.0032 264.5)"
+        ]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Midnight blue (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0115 264.8)",
+          "oklch(26% 0.0221 264.8)",
+          "oklch(38% 0.0354 264.8)",
+          "oklch(49% 0.0442 264.8)",
+          "oklch(61% 0.0403 264.8)",
+          "oklch(72% 0.0310 264.8)",
+          "oklch(84% 0.0181 264.8)",
+          "oklch(95% 0.0044 264.8)"
+        ]
+      },
+      "dark-on-surface": {
+        "role": "neutral",
+        "displayName": "Cool mist (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0022 264.5)",
+          "oklch(26% 0.0043 264.5)",
+          "oklch(38% 0.0069 264.5)",
+          "oklch(49% 0.0086 264.5)",
+          "oklch(61% 0.0078 264.5)",
+          "oklch(72% 0.0060 264.5)",
+          "oklch(84% 0.0035 264.5)",
+          "oklch(95% 0.0009 264.5)"
+        ]
+      },
+      "dark-on-surface-variant": {
+        "role": "neutral",
+        "displayName": "Pale slate (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0088 261.0)",
+          "oklch(26% 0.0170 261.0)",
+          "oklch(38% 0.0271 261.0)",
+          "oklch(49% 0.0339 261.0)",
+          "oklch(61% 0.0309 261.0)",
+          "oklch(72% 0.0237 261.0)",
+          "oklch(84% 0.0139 261.0)",
+          "oklch(95% 0.0034 261.0)"
+        ]
+      },
+      "dark-surface-container": {
+        "role": "neutral",
+        "displayName": "Dark denim (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0123 262.1)",
+          "oklch(26% 0.0237 262.1)",
+          "oklch(38% 0.0379 262.1)",
+          "oklch(49% 0.0474 262.1)",
+          "oklch(61% 0.0432 262.1)",
+          "oklch(72% 0.0332 262.1)",
+          "oklch(84% 0.0194 262.1)",
+          "oklch(95% 0.0047 262.1)"
+        ]
+      },
+      "dark-surface-container-high": {
+        "role": "neutral",
+        "displayName": "Blue slate (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0142 264.0)",
+          "oklch(26% 0.0273 264.0)",
+          "oklch(38% 0.0437 264.0)",
+          "oklch(49% 0.0547 264.0)",
+          "oklch(61% 0.0498 264.0)",
+          "oklch(72% 0.0383 264.0)",
+          "oklch(84% 0.0224 264.0)",
+          "oklch(95% 0.0055 264.0)"
+        ]
+      },
+      "dark-outline": {
+        "role": "neutral",
+        "displayName": "Blue grey (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0121 261.1)",
+          "oklch(26% 0.0232 261.1)",
+          "oklch(38% 0.0371 261.1)",
+          "oklch(49% 0.0464 261.1)",
+          "oklch(61% 0.0422 261.1)",
+          "oklch(72% 0.0325 261.1)",
+          "oklch(84% 0.0190 261.1)",
+          "oklch(95% 0.0046 261.1)"
+        ]
+      },
+      "dark-outline-variant": {
+        "role": "neutral",
+        "displayName": "Dark steel (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0148 263.0)",
+          "oklch(26% 0.0284 263.0)",
+          "oklch(38% 0.0455 263.0)",
+          "oklch(49% 0.0569 263.0)",
+          "oklch(61% 0.0518 263.0)",
+          "oklch(72% 0.0398 263.0)",
+          "oklch(84% 0.0233 263.0)",
+          "oklch(95% 0.0057 263.0)"
+        ]
+      },
+      "dark-production": {
+        "role": "secondary",
+        "displayName": "Burnt umber (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0181 51.6)",
+          "oklch(26% 0.0349 51.6)",
+          "oklch(38% 0.0558 51.6)",
+          "oklch(49% 0.0698 51.6)",
+          "oklch(61% 0.0635 51.6)",
+          "oklch(72% 0.0488 51.6)",
+          "oklch(84% 0.0286 51.6)",
+          "oklch(95% 0.0070 51.6)"
+        ]
+      },
+      "dark-on-production": {
+        "role": "secondary",
+        "displayName": "Apricot (dark)",
+        "tonalRamp": [
+          "oklch(15% 0.0191 70.0)",
+          "oklch(26% 0.0368 70.0)",
+          "oklch(38% 0.0589 70.0)",
+          "oklch(49% 0.0736 70.0)",
+          "oklch(61% 0.0670 70.0)",
+          "oklch(72% 0.0515 70.0)",
+          "oklch(84% 0.0302 70.0)",
+          "oklch(95% 0.0074 70.0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-small": {
+        "displayName": "Display small",
+        "purpose": "Welcome name"
+      },
+      "headline-medium": {
+        "displayName": "Headline medium",
+        "purpose": "Vault title and major tasks"
+      },
+      "headline-small": {
+        "displayName": "Headline small",
+        "purpose": "Item names and empty states"
+      },
+      "title-large": {
+        "displayName": "Title large",
+        "purpose": "Page titles and group headings"
+      },
+      "title-medium": {
+        "displayName": "Title medium",
+        "purpose": "Record titles, filters and actions"
+      },
+      "body-large": {
+        "displayName": "Body large",
+        "purpose": "Values and inputs"
+      },
+      "body-medium": {
+        "displayName": "Body medium",
+        "purpose": "Captions and helper text"
+      },
+      "label-large": {
+        "displayName": "Label large",
+        "purpose": "Text actions"
+      },
+      "label-medium": {
+        "displayName": "Label medium",
+        "purpose": "Environment and private field labels"
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "Filter selection",
+        "value": "spring()",
+        "purpose": "Tint the selected filter."
+      },
+      {
+        "name": "Record placement",
+        "value": "Modifier.animateItem()",
+        "purpose": "Move a record between groups."
+      },
+      {
+        "name": "Reduce motion",
+        "value": "snap()",
+        "purpose": "Change filter tint instantly."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "Welcome columns",
+        "value": "700dp"
+      },
+      {
+        "name": "Vault panes",
+        "value": "840dp"
+      }
+    ]
+  },
+  "narrative": {
+    "northStar": "The private address book",
+    "overview": "Priva uses familiar names and initials to help people find an entry. A second line identifies the account or environment before anyone opens a record.\n\nMaterial 3 Expressive gives the vault its rounded controls and grouped rows. A blue shield with a white keyhole marks the vault. The top bar carries a faint Liquid Glass tint. Every value sits on a solid surface.",
+    "keyCharacteristics": [
+      "Bold service names with quieter, readable context",
+      "Cobalt actions and pale blue selections",
+      "Opaque fields with separate reveal and copy controls"
+    ],
+    "rules": [
+      {
+        "name": "The Production Rule",
+        "body": "Show the warning triangle and the word Production together in both themes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Opaque Field Rule",
+        "body": "Keep search, inputs and credential panels opaque in every appearance setting.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the service and account or environment visible together.",
+      "Do label each icon action with its purpose and target for accessibility."
+    ],
+    "donts": [
+      "Don't expose a credential in a list caption or preview.",
+      "Don't use color alone to distinguish Production."
+    ]
+  },
+  "generatedAt": "2026-12-15T10:45:13Z",
+  "components": [
+    {
+      "name": "Primary",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Commit the main task.",
+      "html": "<button class=\"ds-primary\" type=\"button\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z\"/></svg>Create vault</button>",
+      "css": ".ds-primary{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:0;border-radius:16px;font:745 16px/24px Manrope,sans-serif;width:100%;min-height:56px;background:#164de8;color:#fff;gap:10px}.ds-primary:hover{box-shadow:inset 0 0 0 100vmax #101c3814}.ds-primary:focus-visible{outline:2px solid #164de8;outline-offset:2px}.ds-primary:active{box-shadow:inset 0 0 0 100vmax #101c3826}"
+    },
+    {
+      "name": "Alternative",
+      "kind": "button",
+      "refersTo": "button-alternative",
+      "description": "Offer the secondary path beside a primary action.",
+      "html": "<button class=\"ds-alternative\" type=\"button\">Restore backup</button>",
+      "css": ".ds-alternative{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:0;border-radius:16px;font:745 16px/24px Manrope,sans-serif;width:100%;min-height:52px;background:transparent;border:2px solid #dae2ef;color:#50607a}.ds-alternative:hover{box-shadow:inset 0 0 0 100vmax #101c3814}.ds-alternative:focus-visible{outline:2px solid #164de8;outline-offset:2px}.ds-alternative:active{box-shadow:inset 0 0 0 100vmax #101c3826}"
+    },
+    {
+      "name": "Text action",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "Act in the current context.",
+      "html": "<button class=\"ds-text\" type=\"button\">Clear filters</button>",
+      "css": ".ds-text{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:0;border-radius:999px;font:745 16px/24px Manrope,sans-serif;min-height:48px;background:transparent;color:#164de8;font:600 14px/20px Roboto,sans-serif;letter-spacing:.1px}.ds-text:hover{box-shadow:inset 0 0 0 100vmax #101c3814}.ds-text:focus-visible{outline:2px solid #164de8;outline-offset:2px}.ds-text:active{box-shadow:inset 0 0 0 100vmax #101c3826}"
+    },
+    {
+      "name": "Extended Add",
+      "kind": "button",
+      "refersTo": "button-add",
+      "description": "Open the account and developer secret choices.",
+      "html": "<button class=\"ds-add\" type=\"button\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z\"/></svg>Add</button>",
+      "css": ".ds-add{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:0;border-radius:16px;font:745 16px/24px Manrope,sans-serif;min-height:56px;padding:0 20px 0 16px;background:#164de8;color:#fff;gap:12px}.ds-add:hover{box-shadow:inset 0 0 0 100vmax #101c3814}.ds-add:focus-visible{outline:2px solid #164de8;outline-offset:2px}.ds-add:active{box-shadow:inset 0 0 0 100vmax #101c3826}"
+    },
+    {
+      "name": "Outlined field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Identify an account in the editor.",
+      "html": "<label class=\"ds-field\">Account label (optional)<input value=\"Work\"></label>",
+      "css": ".ds-field{display:grid;gap:2px;padding:6px 16px 8px;border:1px solid #667694;border-radius:16px;color:#50607a;background:#fff;font:400 12px/16px Roboto,sans-serif}.ds-field input{font:400 16px/24px Roboto,sans-serif;letter-spacing:.5px;color:#101c38;background:#fff;border:0;outline:none;min-width:0;padding:0}.ds-field:hover{border-color:#101c38}.ds-field:focus-within,.ds-field:has(:focus-visible){box-shadow:inset 0 0 0 1px #164de8;border-color:#164de8;color:#164de8}"
+    },
+    {
+      "name": "Search",
+      "kind": "input",
+      "refersTo": "search",
+      "description": "Find an entry by its identifying details.",
+      "html": "<label class=\"ds-search\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M15.5 14h-.79l-.28-.27A6.5 6.5 0 1 0 14 14.43l.27.28v.79L20 21.49 21.49 20zM9.5 14a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z\"/></svg><input type=\"search\" aria-label=\"Search vault\" placeholder=\"Search vault\"></label>",
+      "css": ".ds-search{display:flex;align-items:center;gap:16px;padding:0 14px;min-height:56px;border-radius:999px;color:#50607a;background:white}.ds-search input{font:400 16px/24px Roboto,sans-serif;letter-spacing:.5px;flex:1;min-width:0;background:#fff;color:#101c38;outline:none;border:0}.ds-search input::placeholder{color:#50607a}.ds-search:hover{color:#101c38}.ds-search:has(:focus-visible){outline:2px solid #164de8}"
+    },
+    {
+      "name": "Top bar",
+      "kind": "nav",
+      "refersTo": "top",
+      "description": "Navigate back from a page with a static tint.",
+      "html": "<nav class=\"ds-top\"><button type=\"button\" class=\"ds-back\" aria-label=\"Back\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.42-1.41L7.83 13H20z\"/></svg></button>Settings</nav>",
+      "css": ".ds-top{display:flex;align-items:center;gap:6px;padding:6px 8px;background:linear-gradient(#ffffff78,#ffffff78),linear-gradient(to bottom right,#dce8ff,#f3f6fc,#e9effa);border-bottom:1px solid #ffffffd1;color:#101c38;font:745 22px/28px Manrope,sans-serif;letter-spacing:-.45px}.ds-back{border:0;border-radius:50%;display:grid;place-items:center;width:48px;height:48px;color:inherit;background:transparent;cursor:pointer}.ds-back:hover{box-shadow:inset 0 0 0 100vmax #101c3814}.ds-back:focus-visible{outline:2px solid #164de8;outline-offset:2px}.ds-back:active{box-shadow:inset 0 0 0 100vmax #101c3826}"
+    },
+    {
+      "name": "Vault filters",
+      "kind": "nav",
+      "refersTo": "filter-selected",
+      "description": "Show the active filter with a pale blue fill.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Filter vault\"><button class=\"ds-tab\" type=\"button\" aria-pressed=\"true\"><span>All</span></button><button class=\"ds-tab\" type=\"button\" aria-pressed=\"false\"><span>Accounts</span></button><button class=\"ds-tab\" type=\"button\" aria-pressed=\"false\"><span>Secrets</span></button><button class=\"ds-tab\" type=\"button\" aria-label=\"Favorites\" aria-pressed=\"false\"><span><svg aria-hidden=\"true\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28z\"/></svg></span></button></nav>",
+      "css": ".ds-tabs{display:flex;flex-wrap:wrap;justify-content:space-between;padding:0 14px;background:#f3f6fc}.ds-tab{display:grid;place-items:center;min-height:48px;min-width:48px;background:transparent;color:#50607a;border:0;padding:0;cursor:pointer;border-radius:999px;font:745 16px/24px Manrope,sans-serif;}.ds-tab span{display:flex;border-radius:999px;padding:8px 12px}.ds-tab[aria-pressed=true] span{background:#dce8ff;color:#09359d}.ds-tab:hover{box-shadow:inset 0 0 0 100vmax #101c3814}.ds-tab:focus-visible{outline:2px solid #164de8;outline-offset:2px}.ds-tab:active{box-shadow:inset 0 0 0 100vmax #101c3826}"
+    },
+    {
+      "name": "Environment tags",
+      "kind": "chip",
+      "refersTo": "environment-production",
+      "description": "Distinguish Production with an icon, shape and label.",
+      "html": "<span class=\"ds-env\"><svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M12 5.99 19.53 19H4.47L12 5.99M12 2 1 21h22L12 2zM13 16h-2v2h2zM13 10h-2v4h2z\"/></svg>Production</span> <span class=\"ds-env ds-test\">Test</span>",
+      "css": ".ds-env{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:6px;background:#ffe6cc;color:#884509;font:500 12px/16px Roboto,sans-serif;letter-spacing:.5px;vertical-align:middle}.ds-test{background:#dce8ff;color:#09359d;border-radius:999px}"
+    },
+    {
+      "name": "Vault record",
+      "kind": "card",
+      "refersTo": "record",
+      "description": "Keep a favorite’s identifying caption beside its monogram.",
+      "html": "<button type=\"button\" class=\"ds-record\" aria-label=\"Google, Personal, Favorite\"><span class=\"ds-mark\">G</span><span class=\"ds-name\">Google<small>Personal</small></span><svg aria-hidden=\"true\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M12 17.27L18.18 21l-1.63-7.03L22 9.24l-7.19-.62L12 2 9.19 8.62 2 9.24l5.46 4.73L5.82 21z\"/></svg></button>",
+      "css": ".ds-record{font:745 16px/24px Manrope,sans-serif;display:flex;align-items:center;gap:14px;width:100%;padding:15px 14px;border:0;cursor:pointer;border-radius:20px;color:#164de8;background:#fff;text-align:start}.ds-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:34%;background:#1659ce;color:white;font-size:20.4px}.ds-name{flex:1;color:#101c38}.ds-name small{display:block;margin-top:2px;color:#50607a;font:400 14px/20px Roboto,sans-serif;letter-spacing:.25px}.ds-record:hover{box-shadow:inset 0 0 0 100vmax #101c3814}.ds-record:focus-visible{outline:2px solid #164de8;outline-offset:2px}.ds-record:active{box-shadow:inset 0 0 0 100vmax #101c3826}"
+    }
+  ]
+}

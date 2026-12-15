@@ -1,0 +1,27 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
+    <queries>
+        <provider android:authorities="com.android.externalstorage.documents"/>
+        <provider android:authorities="com.android.providers.downloads.documents"/>
+    </queries>
+    <application android:allowBackup="false" android:dataExtractionRules="@xml/exclusions"
+        android:fullBackupContent="false" android:usesCleartextTraffic="false"
+        android:icon="@drawable/priva" android:label="Priva" android:theme="@style/AppTheme">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- Use the device's emoji glyphs. The default initializer can delegate a font download. -->
+        <provider android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false" tools:node="merge">
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove"/>
+        </provider>
+        <!-- A merge removal marker only. The exported library receiver must never ship. -->
+        <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:node="remove"/>
+    </application>
+</manifest>

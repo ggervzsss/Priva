@@ -1,0 +1,28 @@
+stage,api,target,driver,method,result,runner_seconds
+before font fix,33,acceptance,FlowTest,accounts,pass,27.581
+before font fix,33,acceptance,AcceptanceTest,afterDelay,pass,1.708
+before font fix,33,acceptance,FlowTest,authorization,pass,5.019
+before font fix,33,acceptance,FlowTest,backAndTheme,pass,37.202
+before font fix,33,acceptance,FlowTest,developers,pass,37.447
+before font fix,33,acceptance,DeviceTest,expandedEmptyStates,pass,3.186
+before font fix,33,acceptance,AcceptanceTest,failedPublication,pass,1.149
+before font fix,33,acceptance,AcceptanceTest,inbound,pass,1.556
+before font fix,33,acceptance,AcceptanceTest,limits,pass,8.36
+before font fix,33,acceptance,DeviceTest,nativeFormat,pass,1.735
+before font fix,33,acceptance,AcceptanceTest,outbound,pass,1.925
+before font fix,33,acceptance,FlowTest,restart,pass,3.794
+before font fix,33,acceptance,AcceptanceTest,retryClock,pass,4.337
+before font fix,33,acceptance,AcceptanceTest,staleOrDamagedVault,pass,1.215
+before font fix,33,acceptance,AcceptanceTest,timings,pass,41.942
+before font fix,36,release,ReleaseTest,cold after preview update,pass,8.858
+font fix,33,acceptance,FlowTest,developers,pass,37.255
+font fix,33,acceptance,DeviceTest,nativeFormat,pass,1.909
+font fix,33,acceptance,AcceptanceTest,timings,pass,41.965
+final,36,release,ReleaseTest,cold after enrollment change,pass,2.523
+final,36,release,ReleaseTest,killedEditor,pass,17.13
+final,36,acceptance,DeviceTest,nativeFormat,pass,10.317
+final,36,release,ReleaseTest,cold online,pass,4.116
+final,36,release,ReleaseTest,releaseClipboard,pass,52.168
+final,36,acceptance,DeviceTest,storage,pass,8.319
+final,36,acceptance,FlowTest,transfer,pass,92.485
+final,36,release,ReleaseTest,withTalkBack,pass,61.73

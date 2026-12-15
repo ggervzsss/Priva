@@ -1,0 +1,12 @@
+Android,ABI,page_bytes,variant,check,result
+13,arm64-v8a,4096,signed splits,cold launch,pass
+13,arm64-v8a,4096,signed APK in-place replacement,cold launch,pass
+16,arm64-v8a,4096,signed splits,cold launch,pass
+16,arm64-v8a,4096,signed APK in-place replacement,cold launch,pass
+16,x86_64,16384,QA,nativeFormat,pass
+16,x86_64,16384,QA,storage-timeout,startup ANR before test
+16,x86_64,16384,QA,storage,pass
+16,x86_64,16384,QA,outbound,pass
+16,x86_64,16384,signed splits,releaseClipboard,pass
+16,x86_64,16384,signed splits,splitCold,pass
+16,x86_64,16384,signed APK,standaloneCold,pass
