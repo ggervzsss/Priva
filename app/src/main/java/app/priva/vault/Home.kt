@@ -45,7 +45,7 @@ import androidx.compose.foundation.selection.selectableGroup
         Text(name,style = type.labelMedium,color = fg)
     }
 }
-@Composable fun Summary(item: Record, modifier: Modifier = Modifier) {
+@Composable fun Summary(item: Record, modifier: Modifier = Modifier, provider: Record? = null) {
     Column(modifier) {
         Text(item.title,style = type.titleMedium.copy(fontSize = 18.sp))
         Gap(2)
@@ -53,6 +53,15 @@ import androidx.compose.foundation.selection.selectableGroup
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (item.title != item.service.name) Text(item.service.name,Modifier.align(Alignment.CenterVertically),style = type.bodyMedium,color = colors.onSurfaceVariant)
             EnvironmentTag(item.environment)
+        } else if (provider != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val prefix = listOfNotNull(item.service.name.takeIf { it != item.title },item.label).joinToString(" · ")
+                if (prefix.isNotEmpty()) Note("$prefix ·")
+                Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    ServiceMark(provider.service,16.dp)
+                    Note(provider.service.name + (provider.summary.takeIf { it != item.label }?.let { " · $it" } ?: ""))
+                }
+            }
         } else Note(if (item.title == item.service.name) item.summary else item.service.name + " / " + item.summary)
     }
 }
@@ -124,12 +133,19 @@ import androidx.compose.foundation.selection.selectableGroup
     }
 }
 
-@Composable private fun Favorite(item: Record, selected: Boolean, modifier: Modifier, open: (String) -> Unit) {
+@Composable private fun Favorite(item: Record, provider: Record?, selected: Boolean, modifier: Modifier, open: (String) -> Unit) {
     Column(modifier.clip(round).clickable(role = Role.Button) { open(item.id) }.padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         val ring = if (selected) Modifier.border(3.dp,colors.primary,CircleShape) else Modifier
         Box(Modifier.size(92.dp).raised(CircleShape,5).background(colors.surface,CircleShape).then(ring),
-            contentAlignment = Alignment.Center) { ServiceMark(item.service,54.dp) }
+            contentAlignment = Alignment.Center) {
+            ServiceMark(item.service,54.dp)
+            if (provider != null) Box(Modifier.align(Alignment.BottomEnd).raised(CircleShape,2)
+                .background(colors.surface,CircleShape).padding(6.dp)
+                .semantics { contentDescription = "Sign in with " + provider.service.name }) {
+                ServiceMark(provider.service,22.dp)
+            }
+        }
         Gap(8)
         Text(item.title,style = type.titleMedium,textAlign = TextAlign.Center)
         if (item.title != item.service.name)
@@ -137,17 +153,17 @@ import androidx.compose.foundation.selection.selectableGroup
         if (item.dev) {
             Gap(3)
             EnvironmentTag(item.environment)
-        } else Text(item.summary,style = type.bodyMedium,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
+        } else Text(if (provider == null) item.summary else item.label ?: provider.label ?: provider.service.name,style = type.bodyMedium,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
     }
 }
 
-@Composable private fun RecordRow(item: Record, selected: Boolean, modifier: Modifier, open: (String) -> Unit) {
+@Composable private fun RecordRow(item: Record, provider: Record?, selected: Boolean, modifier: Modifier, open: (String) -> Unit) {
     Row(modifier.padding(horizontal = edge,vertical = 5.dp).fillMaxWidth().raised(round,3).clip(round)
         .background(if (selected) colors.surfaceContainerHigh else colors.surface)
         .clickable(role = Role.Button) { open(item.id) }.padding(horizontal = 16.dp,vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),verticalAlignment = Alignment.CenterVertically) {
         ServiceMark(item.service)
-        Summary(item,Modifier.weight(1f))
+        Summary(item,Modifier.weight(1f),provider)
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,tint = colors.onSurfaceVariant)
     }
 }
@@ -156,6 +172,7 @@ import androidx.compose.foundation.selection.selectableGroup
                      selected: String?,add: () -> Unit,go: (String) -> Unit,open: (String) -> Unit) {
     val session = vm
     val activity = LocalActivity.current as MainActivity
+    val byId = remember(v.records) { v.records.associateBy { it.id } }
     val scroll = rememberLazyListState()
     LaunchedEffect(filter,query) { scroll.scrollToItem(0) }
     Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally) {
@@ -170,11 +187,22 @@ import androidx.compose.foundation.selection.selectableGroup
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             val columns = ((maxWidth.value - 32f) / (104f * scale)).toInt().coerceIn(1,5)
-            val (favorites,others) = list
+            // Keep a provider's services together during search, even if some are starred.
+            val (favorites,others,viaProvider) = remember(list,query,byId) {
+                val q = query.trim().lowercase()
+                if (q.isEmpty()) Triple(list.first,list.second,emptyList<Record>())
+                else {
+                    val (via,direct) = (list.first + list.second).partition {
+                        byId[it.providerId]?.let { p -> session.matches(p,q) } == true
+                    }
+                    if (via.isEmpty()) Triple(list.first,list.second,emptyList<Record>())
+                    else Triple(emptyList<Record>(),direct,via.sortedBy { it.title.lowercase() })
+                }
+            }
             val compact = maxWidth.value < 32f + 275f * scale
             LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(top = 12.dp,bottom = 12.dp)) {
                 item("filters") { Filters(filter,compact,change) }
-                if (favorites.isEmpty() && others.isEmpty()) item("empty") {
+                if (favorites.isEmpty() && others.isEmpty() && viaProvider.isEmpty()) item("empty") {
                     val empty = v.records.isEmpty()
                     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp,vertical = 44.dp),horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(if (empty) Icons.Outlined.Key else Icons.Outlined.SearchOff,null,Modifier.size(54.dp),tint = colors.primary)
@@ -193,13 +221,14 @@ import androidx.compose.foundation.selection.selectableGroup
                             repeat(columns) { col ->
                                 val record = favorites.getOrNull(row * columns + col)
                                 if (record == null) Spacer(Modifier.weight(1f))
-                                else key(record.id) { Favorite(record,record.id == selected,Modifier.weight(1f),open) }
+                                else key(record.id) { Favorite(record,byId[record.providerId],record.id == selected,Modifier.weight(1f),open) }
                             }
                         }
                     }
                 }
                 if (others.isNotEmpty()) {
                     item("items") { VaultHeading(when {
+                        viaProvider.isNotEmpty() -> "Matches"
                         favorites.isNotEmpty() -> "Other items"
                         filter == 1 -> "Accounts"
                         filter == 2 -> "Developer secrets"
@@ -207,7 +236,13 @@ import androidx.compose.foundation.selection.selectableGroup
                     }) }
                     items(others,key = { it.id }) { item ->
                         val animation = if (ui.appearance.reduced) Modifier else Modifier.animateItem()
-                        RecordRow(item,item.id == selected,animation,open)
+                        RecordRow(item,byId[item.providerId],item.id == selected,animation,open)
+                    }
+                }
+                if (viaProvider.isNotEmpty()) {
+                    item("linked") { VaultHeading("Linked services") }
+                    items(viaProvider,key = { it.id }) { item ->
+                        RecordRow(item,byId[item.providerId],item.id == selected,Modifier,open)
                     }
                 }
             }

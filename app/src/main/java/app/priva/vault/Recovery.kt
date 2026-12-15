@@ -53,6 +53,10 @@ import java.time.format.DateTimeFormatter
         }
         Gap()
         Note("Existing backups keep their original passphrases when you change the vault passphrase.")
+        if (v.records.any { it.needsV2 }) {
+            Gap()
+            Note("This backup requires Priva 1.1.0 or newer to restore.")
+        }
         Heading("Moving phones?")
         Text("Copy the file by cable or USB storage to local Downloads. On the new phone, open Priva and choose Restore backup. Changes on either device won’t update the other.")
         Gap()
@@ -128,6 +132,8 @@ import java.time.format.DateTimeFormatter
     val plan = remember(v,backup) { Merge(v ?: Vault(),backup) }
     val choices = remember(plan) { plan.rows.map { it.default }.toMutableStateList() }
     val count = counts(choices)
+    val issue = plan.linkIssue(choices)
+    val local = remember(v) { v?.records.orEmpty().associateBy { it.id } }
     Column {
         Top("Review backup",session::cancelImport)
         LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(edge),verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -145,7 +151,10 @@ import java.time.format.DateTimeFormatter
                     val r = row.incoming
                     Row(Modifier.padding(16.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         ServiceMark(r.service)
-                        Summary(r,Modifier.weight(1f))
+                        Summary(r,Modifier.weight(1f),plan.incomingById[r.providerId])
+                    }
+                    if (r.signIn == SignIn.Identity) Box(Modifier.padding(start = 16.dp,bottom = 8.dp)) {
+                        Note("Identity only · No password saved")
                     }
                     if (v != null) when {
                         row.identical -> Box(Modifier.padding(16.dp)) { Note("Identical item. Skipped.") }
@@ -155,9 +164,12 @@ import java.time.format.DateTimeFormatter
                                 Note("On this phone")
                                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     ServiceMark(row.current.service)
-                                    Summary(row.current,Modifier.weight(1f))
+                                    Summary(row.current,Modifier.weight(1f),local[row.current.providerId])
                                 }
-                                Note("The contents differ. Secret values stay hidden.")
+                                if (row.identityChanged) Note("The linked identity differs between this phone and the backup.")
+                                else if (row.current.signIn == SignIn.Password && !row.current.dev && r.signIn != SignIn.Password)
+                                    Note("Using the backup replaces your saved password with a passwordless entry.")
+                                else Note("The contents differ. Secret values stay hidden.")
                             }
                             val options = listOf(Choice.Skip,Choice.Replace,Choice.Both)
                             Radios(listOf("Keep current","Use backup","Keep both"),options.indexOf(choices[index])) {
@@ -176,7 +188,8 @@ import java.time.format.DateTimeFormatter
             item {
                 Text(count,style = type.titleMedium)
                 Gap(16)
-                Primary(if (v == null) "Continue" else "Confirm import") { session.merge(plan,choices.toList()) }
+                if (issue != null) Problem(issue)
+                else Primary(if (v == null) "Continue" else "Confirm import") { session.merge(plan,choices.toList()) }
                 Gap()
                 Alternative("Cancel",session::cancelImport)
             }

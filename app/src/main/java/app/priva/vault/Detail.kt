@@ -31,9 +31,22 @@ import androidx.compose.ui.window.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
 import kotlinx.coroutines.delay
-@Composable internal fun Detail(item: Record, back: () -> Unit, edit: () -> Unit, backup: () -> Unit, ask: (ConfirmationDialog) -> Unit) {
+@Composable internal fun Detail(item: Record, back: () -> Unit, edit: () -> Unit, backup: () -> Unit, ask: (ConfirmationDialog) -> Unit,
+    view: (String) -> Unit, link: () -> Unit) {
     val session = vm
     val reminder = ui.reminder
+    val vault = ui.vault!!
+    val provider = remember(vault.records,item.providerId) { vault.records.find { it.id == item.providerId } }
+    val linked = remember(vault.records,item.id) { vault.dependents(item.id).sortedBy { it.title.lowercase() } }
+    var expanded by remember { mutableStateOf(false) }
+    val scroll = rememberLazyListState()
+    var review by remember { mutableStateOf(false) }
+    LaunchedEffect(review) {
+        if (review) {
+            scroll.scrollToItem(2)
+            review = false
+        }
+    }
     fun copy(text: String) {
         if (session.warned) session.copy(text)
         else ask(ConfirmationDialog("Before you copy",clipHelp,"Copy","Cancel") { session.copy(text) })
@@ -57,7 +70,7 @@ import kotlinx.coroutines.delay
                 }
             }
         }
-        LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(start = edge,end = edge,top = 14.dp,bottom = 48.dp),
+        LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(start = edge,end = edge,top = 14.dp,bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),verticalAlignment = Alignment.CenterVertically,
@@ -77,13 +90,59 @@ import kotlinx.coroutines.delay
                     ValueLine("Value",row.value,"Copy value for " + row.name + ", " + item.title + ", " + item.summary,
                         "v$index",::copy)
                 }
-            } else item {
+            } else {
                 val account = item.title + ", " + item.summary
-                Panel {
-                    ValueLine("Email or username",item.identifier,"Copy identifier for $account",null,::copy)
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp),color = colors.outlineVariant)
-                    ValueLine("Password",item.password,"Copy password for $account","detail",::copy)
+                if (provider != null) item {
+                    Panel {
+                        Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ServiceMedallion(provider.service,44.dp)
+                            Text("Sign in with " + provider.service.name,style = type.titleMedium)
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp),color = colors.outlineVariant)
+                        ValueLine(provider.identityName,provider.identifier,"Copy sign-in identity for $account",null,::copy)
+                        TextButton(onClick = { view(provider.id) },modifier = Modifier.padding(horizontal = 6.dp)) {
+                            Text("View " + provider.service.name.removeSuffix(" account") + " account",Modifier.weight(1f))
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null)
+                        }
+                    }
                 }
+                if (item.identifier.isNotEmpty()) item {
+                    Panel {
+                        ValueLine(if (provider == null) "Email or username" else "Service username",
+                            item.identifier,"Copy identifier for $account",null,::copy)
+                        if (item.signIn == SignIn.Password) {
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp),color = colors.outlineVariant)
+                            ValueLine("Password",item.password,"Copy password for $account","detail",::copy)
+                        } else if (item.signIn == SignIn.Identity) {
+                            Box(Modifier.padding(start = 16.dp,end = 16.dp,bottom = 12.dp)) { Note("No password saved") }
+                        }
+                    }
+                }
+                if (linked.isNotEmpty()) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Used to sign in to",Modifier.weight(1f).semantics { heading() },style = type.titleLarge)
+                            Text(linked.size.toString(),color = colors.primary,style = type.titleMedium)
+                        }
+                    }
+                    items(if (expanded) linked else linked.take(5),key = { it.id }) { r ->
+                        Panel { AccountLink(r.service,r.title,r.summary.takeIf { r.label != null || r.identifier.isNotEmpty() }) { view(r.id) } }
+                    }
+                    if (!expanded && linked.size > 5) item {
+                        TextButton(onClick = { expanded = true }) { Text("View all ${linked.size} services") }
+                    }
+                }
+                if (item.canProvide && (linked.isNotEmpty() || item.service in Catalog.providers ||
+                        item.signIn == SignIn.Identity || item.serviceId == "custom")) item {
+                    Alternative(if (linked.isEmpty()) "Link a service" else "Link another service",link)
+                }
+                item.website?.let { site -> item { Panel { ValueLine("Website",site,"Copy website for $account",null,::copy) } } }
+                item.notes?.let { notes -> item {
+                    Panel {
+                        Column(Modifier.padding(16.dp)) { Note("Notes"); Gap(4); Text(notes) }
+                    }
+                } }
             }
             if (reminder) item {
                 Surface(shape = round,color = colors.primaryContainer) {
@@ -100,7 +159,13 @@ import kotlinx.coroutines.delay
             item {
                 Gap(18)
                 TextButton(onClick = {
-                    ask(ConfirmationDialog("Delete “" + item.title + "”?",item.summary +
+                    if (linked.isNotEmpty()) {
+                        val count = if (linked.size == 1) "1 service uses" else "${linked.size} services use"
+                        ask(ConfirmationDialog("Account still in use",
+                            "$count this identity. Edit each linked service in Priva to change its sign-in method first." +
+                                if (item.signIn == SignIn.Password) " You can also remove just the password." else "",
+                            "Review linked accounts","Cancel") { expanded = true; review = true })
+                    } else ask(ConfirmationDialog("Delete “" + item.title + "”?",item.summary +
                         "\n\nThis can’t be undone. Older backups keep their copies.","Delete","Cancel",danger = true) {
                         session.delete(item.id,back)
                     })

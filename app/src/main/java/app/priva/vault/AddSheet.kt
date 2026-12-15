@@ -81,7 +81,7 @@ import app.priva.vault.icons.*
                     Column(Modifier.verticalScroll(scroll,enabled = scroll.maxValue > 0)) {
                         Text(title,Modifier.semantics { heading() },style = type.headlineSmall)
                         Gap(16)
-                        Panel { Option(Icons.Outlined.Person,"Account","Email, username and password.") { select("new/account") } }
+                        Panel { Option(Icons.Outlined.Person,"Account","Password or provider sign-in.") { select("new/account") } }
                         Gap(10)
                         Panel { Option(Icons.Outlined.DataObject,"Developer secret","API keys and environment variables.") { select("new/developer") } }
                         Gap(20)

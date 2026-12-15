@@ -76,15 +76,28 @@ import androidx.compose.foundation.selection.selectable
 }
 
 private val environments = listOf("Development","Test","Staging","Production")
-@Composable internal fun Editor(existing: Record?,dev: Boolean,back: () -> Unit,open: (String) -> Unit, ask: (ConfirmationDialog) -> Unit) {
-    val first = remember { existing ?: if (dev) Record(type = "developer",variables = listOf(Variable())) else Record() }
+@Composable internal fun Editor(existing: Record?,dev: Boolean,back: () -> Unit,open: (String) -> Unit, ask: (ConfirmationDialog) -> Unit, initialProvider: Record? = null) {
+    val first = remember { existing ?: if (dev) Record(type = "developer",variables = listOf(Variable())) else if (initialProvider != null)
+        Record(signIn = SignIn.Provider,providerId = initialProvider.id) else Record() }
     var draft by remember { mutableStateOf(first) }
     var picker by remember { mutableStateOf(existing == null) }
+    var choosingProvider by remember { mutableStateOf(false) }
+    var pendingIdentity by remember { mutableStateOf<Record?>(null) }
+    var details by remember { mutableStateOf(first.website != null || first.notes != null) }
     var custom by remember { mutableStateOf(first.environment.isNotEmpty() && first.environment !in environments) }
     var check by remember { mutableStateOf(false) }
     var focus by remember { mutableIntStateOf(-1) }
     val session = vm
-    val records = ui.vault!!.records
+    val vault = ui.vault!!
+    val records = vault.records
+    val linkedCount = remember(records,first.id) { vault.dependents(first.id).size }
+    val provider = pendingIdentity ?: draft.providerId?.let { id -> records.find { it.id == id } }
+    // Preserve typed fields across method switches, but never persist a hidden password or link.
+    val candidate = when (draft.signIn) {
+        SignIn.Password -> draft.copy(providerId = null)
+        SignIn.Identity -> draft.copy(password = "",providerId = null)
+        SignIn.Provider -> draft.copy(password = "")
+    }
     val scroll = rememberScrollState()
     val nameErrors = draft.variables.map { variable ->
         when {
@@ -96,6 +109,7 @@ private val environments = listOf("Development","Test","Staging","Production")
     fun leave() {
         session.hide()
         when {
+            choosingProvider -> choosingProvider = false
             picker && draft.serviceId.isNotEmpty() -> picker = false
             first != draft -> ask(ConfirmationDialog("Discard changes?","Your unsaved changes will be lost.",
                 "Discard changes","Keep editing",danger = true,accept = back))
@@ -104,11 +118,34 @@ private val environments = listOf("Development","Test","Staging","Production")
     }
     BackHandler { leave() }
     fun save() {
-        val item = draft.copy(updatedAt = utc())
-        session.save(item,existing != null) { open(item.id) }
+        val item = candidate.copy(updatedAt = utc())
+        session.save(item,existing != null,pendingIdentity?.takeIf { it.id == item.providerId }) { open(item.id) }
     }
-    Step(picker,back = picker) {
-        if (picker) PickerPage(dev,::leave) { service ->
+    fun review() {
+        val match = records.firstOrNull { it.id != candidate.id && candidate.similar(it) }
+        val remove = existing != null && existing.password.isNotEmpty() && candidate.password.isEmpty()
+        val changeIdentity = linkedCount > 0 && existing?.identifier != candidate.identifier
+        val warning = buildList {
+            if (remove) add("Saving will remove the stored password for ${first.title} from Priva. This won’t change your sign-in on the service.")
+            if (changeIdentity) add("This updates the identity shown for $linkedCount linked " +
+                if (linkedCount == 1) "service." else "services.")
+            if (match != null) add(match.title + " / " + match.summary + " already exists. Saving another keeps both items.")
+        }.joinToString("\n\n")
+        when {
+            remove || changeIdentity -> ask(ConfirmationDialog(if (remove) "Remove saved password?" else "Update linked services?",
+                warning,"Save changes","Keep editing",danger = remove,accept = ::save))
+            match != null -> ask(ConfirmationDialog("Similar item found",warning,"Save another","Review existing",
+                alternative = { open(match.id) },accept = ::save))
+            else -> save()
+        }
+    }
+    Step(picker to choosingProvider,back = picker) {
+        if (choosingProvider) ProviderPicker(records,first.id,::leave) { selected ->
+            pendingIdentity = selected.takeUnless { item -> records.any { it.id == item.id } }
+            draft = draft.copy(providerId = selected.id)
+            choosingProvider = false
+        }
+        else if (picker) PickerPage(dev,::leave) { service ->
             val suggest = dev && service.id == "google-auth" && draft.variables == listOf(Variable())
             draft = draft.copy(serviceId = service.id,serviceName = service.name,
                 title = if (!dev && (draft.title.isEmpty() || draft.title == draft.serviceName)) service.name else draft.title,
@@ -124,11 +161,11 @@ private val environments = listOf("Development","Test","Staging","Production")
             Top(title,::leave)
             Column(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth().verticalScroll(scroll).padding(edge)) {
                 Box(Modifier.fillMaxWidth().frosted(RoundedCornerShape(24.dp))) {
-                    Row(Modifier.fillMaxWidth().clickable { session.hide(); picker = true }.padding(14.dp),
+                    Row(Modifier.fillMaxWidth().clickable(enabled = linkedCount == 0) { session.hide(); picker = true }.padding(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         ServiceMedallion(draft.service,56.dp)
                         Column(Modifier.weight(1f)) { Note("Service"); Text(draft.serviceName,style = type.titleMedium) }
-                        Icon(Icons.Outlined.SwapHoriz,"Change service",tint = colors.primary)
+                        if (linkedCount == 0) Icon(Icons.Outlined.SwapHoriz,"Change service",tint = colors.primary)
                     }
                 }
                 Gap(14)
@@ -191,29 +228,30 @@ private val environments = listOf("Development","Test","Staging","Production")
                         issue = if (check && draft.label?.validText(60) == false) "Enter up to 60 characters or leave blank." else null) {
                         draft = draft.copy(label = it.ifEmpty { null })
                     }
-                    Gap(10)
-                    Field("Email or username",draft.identifier,
-                        issue = if (check && !draft.identifier.validText(320)) "Enter an email, username, phone number or ID up to 320 characters." else null) {
-                        draft = draft.copy(identifier = it)
-                    }
-                    Gap(16)
-                    SecretField("Password",draft.password,"password",
-                        if (check && !draft.password.validSecret()) "Enter 1–16,384 UTF-8 bytes." else null,true) {
-                        draft = draft.copy(password = it)
+                    SignInFields(draft,provider,linkedCount,check,
+                        choose = { session.hide(); choosingProvider = true },update = { draft = it })
+                    Gap(8)
+                    if (!details) TextButton(onClick = { details = true }) {
+                        Icon(Icons.Outlined.Add,null)
+                        Text("Website and notes")
+                    } else {
+                        Field("Website (optional)",draft.website.orEmpty(),
+                            issue = if (check && draft.website?.validText(512) == false) "Use up to 512 characters." else null) {
+                            draft = draft.copy(website = it.ifEmpty { null })
+                        }
+                        Gap(10)
+                        Field("Notes (optional)",draft.notes.orEmpty(),single = false,
+                            issue = if (check && draft.notes?.validText(2000) == false) "Use up to 2,000 characters." else null) {
+                            draft = draft.copy(notes = it.ifEmpty { null })
+                        }
                     }
                 }
                 Gap(24)
-                if (check && runCatching { draft.validate() }.isFailure) Problem("Check the highlighted fields above.")
+                if (check && runCatching { candidate.validate() }.isFailure) Problem("Check the highlighted fields above.")
                 Primary(if (existing == null) "Save" else "Save changes") {
                     session.hide()
                     check = true
-                    if (runCatching { draft.validate() }.isSuccess) {
-                        val match = records.firstOrNull { it.id != draft.id && draft.similar(it) }
-                        if (match == null) save()
-                        else ask(ConfirmationDialog("Similar item found",match.title + " / " + match.summary +
-                            " already exists. Saving another keeps both items.","Save another","Review existing",
-                            alternative = { open(match.id) },accept = ::save))
-                    }
+                    if (runCatching { candidate.validate() }.isSuccess) review()
                 }
             }
         }

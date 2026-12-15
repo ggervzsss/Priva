@@ -34,6 +34,10 @@ The Beta network test caught a startup request from AndroidX EmojiCompat to the 
 
 The fixed ASCII header schema has only strings, small exact integers and objects. The encoder sorts keys and emits compact UTF-8, sufficient for the v1 RFC 8785 header domain. It is not a general JSON canonicalizer. Readers reject malformed encoding, duplicate keys, extra or missing fields, type errors and noncanonical Base64. Future schema versions need separate code. Test randomness belongs only to verification/interop.py. The known phrase and encrypted test vector are public synthetic test data.
 
+Version 1.1.0 retains the v1 encryption envelope. The encrypted payload uses schema 2 when any entry needs a link, identity-only mode, website or notes. A schema 2 account includes a sign-in discriminator. Password accounts include a password, linked services include a provider UUID and identity-only accounts include neither. The reader checks exact field sets and validates references across the complete snapshot. A service can only refer to an independent account. Service and identity creation share one vault revision and one atomic write.
+
+Provider links are user-entered offline records. Priva stores no OAuth grants and issues no requests to verify them. Website and notes values are plain text on unlocked account screens. They are encrypted at rest and excluded from the search index, as are passwords and developer values. Use the dedicated password field for credentials. The existing Python interoperability fixture covers v1 only.
+
 ## Review before distribution
 
 Check the PRD acceptance matrix and OWASP MASVS storage, cryptography, authentication and platform controls with an independent reviewer. Audit dependency versions, key invalidation, GCM invocation bounds, error handling, process death, memory under hostile files, picker identity, saved state, side channels and migration. No security certification is claimed.

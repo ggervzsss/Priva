@@ -20,6 +20,27 @@ class FormatTest {
         password = "sample-only",label = "House")
     private fun rejects(block: () -> Unit) { assertThrows(Exception::class.java) { block() } }
 
+    @Test fun linkAnExistingV1AccountAndRecoverMixedVault() {
+        val legacy = crypto.restore(fixture,phrase)
+        val identity = legacy.records.first()
+        val linked = Record(serviceId = "render",serviceName = "Render",title = "Render",
+            signIn = SignIn.Provider,providerId = identity.id,notes = "QA only")
+        val original = Vault(legacy.records)
+        val upgraded = original.changed(original.records + linked)
+        crypto.create(phrase).use { key ->
+            val v1 = crypto.encrypt(original,key)
+            val v2 = crypto.encrypt(upgraded,key)
+            assertEquals(original,crypto.decrypt(Json.parse(v1),key))
+            assertEquals(upgraded,crypto.decrypt(Json.parse(v2),key))
+        }
+        val portable = crypto.export(upgraded,phrase,utc())
+        val restored = crypto.restore(portable,phrase)
+        assertEquals(upgraded.records,restored.records)
+        val plan = Merge(original,restored)
+        assertEquals(upgraded,plan.apply(plan.rows.map { it.default }))
+        assertFalse(portable.decodeToString().contains(identity.id))
+    }
+
     @Test fun portable() {
         val backup = crypto.restore(fixture,phrase)
         assertEquals("  demo=🌧\n ",backup.records.first().password)

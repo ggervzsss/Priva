@@ -147,6 +147,8 @@ import androidx.compose.foundation.selection.toggleable
         Text("Tap the copy icon beside one field. To see a hidden value for up to ten seconds, tap the eye.")
         Gap()
         Note(clipHelp)
+        Heading("Linked accounts")
+        Text("Choose Provider when saving a service, then select the account you use to sign in. Open that account to see its linked services. Priva records these links offline. To change your actual sign-in, visit the service.")
         Heading("Move to another phone")
         Text("Export a backup, then copy it by cable or USB storage to Downloads on your new phone. Choose Restore backup and enter the backup passphrase. Check your entries before erasing the original device.")
         Heading("What stays private")

@@ -151,7 +151,7 @@ class Session(app: Application) : AndroidViewModel(app) {
     private fun enter(open: Opened, fresh: Boolean = false) {
         key?.close()
         key = open.key
-        indexes = open.vault.records.associate { it.id to it.index() }
+        indexes = open.vault.indexes()
         val id = resumeItem?.takeIf { elapsedRealtime()-it.second <= 60000 && it.first in indexes }?.first
         resumeItem = null
         state.value = now.copy(vault = open.vault, exists = true, offerBio = fresh && eligible,
@@ -238,17 +238,21 @@ class Session(app: Application) : AndroidViewModel(app) {
         val old = now.vault!!
         if (old == v) return
         if (v.records.size > 2000) throw LimitExceeded()
-        val updated = withContext(Dispatchers.Default) { v.records.associate { it.id to it.index() } }
+        val updated = withContext(Dispatchers.Default) { v.indexes() }
         key!!.duplicate().use { repo.replace(old,v,it) }
         indexes = updated
         state.value = now.copy(vault = v,reminder = old.records.isEmpty() && !prefs.getBoolean("reminded",false))
     }
-    fun save(item: Record, editing: Boolean, done: () -> Unit) =
+    fun save(item: Record, editing: Boolean, newIdentity: Record? = null, done: () -> Unit) =
         runTask("Couldn’t save. Check the fields and device storage, then try again.") {
             val v = now.vault!!
             val previous = v.records.find { it.id == item.id }
             require(editing == (previous != null))
-            commit(v.changed(if (editing) v.records.map { if (it.id == item.id) item else it } else v.records + item))
+            if (previous != null && v.dependents(item.id).isNotEmpty())
+                require(item.canProvide && item.sameService(previous))
+            val items = if (editing) v.records.map { if (it.id == item.id) item else it } else v.records + item
+            if (newIdentity != null) require(newIdentity.id == item.providerId && newIdentity.signIn == SignIn.Identity)
+            commit(v.changed(if (newIdentity == null) items else items + newIdentity))
             confirm(when {
                 previous == null -> if (item.dev) Confirmation.GroupSaved else Confirmation.AccountSaved
                 previous.favorite == item.favorite -> Confirmation.Updated
@@ -259,6 +263,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         }
     fun delete(id: String,done: () -> Unit) = runTask("Couldn’t delete. Try again.") {
         val v = now.vault!!
+        require(v.dependents(id).isEmpty())
         commit(v.changed(v.records.filterNot { it.id == id }))
         detail = null
         confirm(Confirmation.Deleted)

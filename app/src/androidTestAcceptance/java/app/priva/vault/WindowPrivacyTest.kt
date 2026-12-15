@@ -57,6 +57,154 @@ class WindowPrivacyTest {
         bitmap.recycle()
     }
 
+    private fun field(label: String, value: String) =
+        rule.onNode(hasText(label) and hasSetTextAction()).performTextReplacement(value)
+
+    private fun tap(label: String) {
+        rule.runOnIdle { rule.activity.onUserInteraction() }
+        rule.onNode(hasText(label) and hasClickAction() and !hasSetTextAction())
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { it() }
+        action {}
+    }
+
+    private fun startService(name: String, fromProvider: Boolean = false) {
+        if (fromProvider) tap("Link another service")
+        else {
+            icon("Add")
+            tap("Account")
+        }
+        rule.onNodeWithText("Search services").performTextInput(name)
+        tap(name)
+        if (!fromProvider) {
+            tap("Provider")
+            tap("Choose a provider")
+        }
+    }
+
+    @Test fun linkedAccounts() {
+        check(!session.now.exists)
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        val personal = samples().first()
+        action { save(personal,false) {} }
+        action { dismiss() }
+        startService("Render")
+        render("providers")
+        tap("Google")
+        field("Email or username","work@example.test")
+        field("Identity label (optional)","Work")
+        tap("Use this identity")
+        assertEquals(1,session.now.vault!!.records.size)
+        field("Account label (optional)","Studio")
+        render("linkededitor")
+        field("Service username (optional)","studio-dev")
+        tap("Website and notes")
+        field("Website (optional)","dashboard.render.com")
+        field("Notes (optional)","Production deployments")
+        tap("Save")
+        action { clearFeedback() }
+        val v = session.now.vault!!
+        val work = v.records.single { it.signIn == SignIn.Identity }
+        val renderAccount = v.dependents(work.id).single()
+        assertEquals("render",renderAccount.serviceId)
+        assertTrue(renderAccount.password.isEmpty())
+        rule.onNodeWithContentDescription("Reveal Password").assertDoesNotExist()
+        rule.onNodeWithText(work.identifier).assertExists()
+        render("linkedservice")
+        tap("View Google account")
+        rule.onNodeWithText("No password saved").assertExists()
+        startService("Vercel",true)
+        tap("Save")
+        assertEquals(2,session.now.vault!!.dependents(work.id).size)
+        icon("Add to favorites")
+        action { clearFeedback() }
+        tap("View Google account")
+        render("identity")
+        val trace = WindowTrace(rule)
+        trace.measure("Protected identity") {
+            tap("Delete account")
+            rule.onNodeWithText("Account still in use").assertExists()
+            tap("Review linked accounts")
+        }
+        trace.assertContinuous()
+        tap("Render")
+        tap("View Google account")
+        icon("Edit")
+        field("Email or username","studio@example.test")
+        tap("Save changes")
+        tap("Save changes")
+        assertTrue(session.matches(renderAccount,"studio@example.test"))
+        assertFalse(session.matches(renderAccount,"work@example.test"))
+        icon("Back")
+        action { clearFeedback() }
+        render("linkedhome")
+        rule.onNodeWithText("studio@example.test").assertDoesNotExist()
+        rule.onNodeWithText("Search vault").performTextInput("studio@example.test")
+        rule.onNode(hasSetTextAction()).performImeAction()
+        rule.waitForIdle()
+        render("linkedsearch")
+        rule.onNodeWithText("Linked services").assertExists()
+        rule.onNodeWithText("Render").assertExists()
+        rule.onNodeWithText("Vercel").assertExists()
+        icon("Clear search")
+        tap("Render")
+        action { set(Appearance("Dark",reduced = true)) }
+        render("linkeddark")
+        icon("Edit")
+        tap("Google · Work")
+        tap(personal.identifier)
+        tap("Save changes")
+        assertEquals(1,session.now.vault!!.dependents(work.id).size)
+        assertEquals(renderAccount.id,session.now.vault!!.dependents(personal.id).single().id)
+        val saved = session.now.vault!!.records
+        action { lock() }
+        action { unlock(TEST_KEY) }
+        assertEquals(saved,session.now.vault!!.records)
+        action { unlock(TEST_KEY) {} }
+        val name = qaName()
+        action { export(PORTABLE_KEY,name) {} }
+        QaDownloads(context).verifyAndRemove(name,saved)
+    }
+
+    @Test fun customAndConversion() {
+        check(!session.now.exists)
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        val google = samples().first()
+        action { save(google,false) {} }
+        action { dismiss() }
+        startService("Render")
+        rule.onNodeWithText("Search accounts or providers").performTextInput("Studio SSO")
+        tap("Use “Studio SSO”")
+        field("Email or username","qa-user")
+        tap("Use this identity")
+        icon("Back")
+        tap("Discard changes")
+        assertEquals(listOf(google),session.now.vault!!.records)
+        startService("Render")
+        rule.onNodeWithText("Search accounts or providers").performTextInput("Studio SSO")
+        tap("Use “Studio SSO”")
+        field("Email or username","qa-user")
+        tap("Use this identity")
+        tap("Save")
+        rule.onNodeWithText("Sign in with Studio SSO").assertExists()
+        icon("Back")
+        tap("Personal")
+        icon("Edit")
+        tap("Provider")
+        tap("Choose a provider")
+        tap("qa-user")
+        tap("Save changes")
+        tap("Keep editing")
+        assertEquals(google,session.now.vault!!.records.first())
+        tap("Save changes")
+        tap("Save changes")
+        val saved = session.now.vault!!
+        assertTrue(saved.records.first().password.isEmpty())
+        assertEquals(2,saved.dependents(saved.records.single { it.signIn == SignIn.Identity }.id).size)
+    }
+
     @Test fun windows() {
         check(!session.now.exists)
         action { set(Appearance("Light")) }

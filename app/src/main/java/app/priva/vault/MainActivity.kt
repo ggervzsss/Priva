@@ -267,6 +267,12 @@ class MainActivity : ComponentActivity() {
         session.error(null)
         nav.navigate("detail/$id") { popUpTo("home"); launchSingleTop = true }
     }
+    fun followLink(id: String) {
+        session.hide()
+        session.error(null)
+        if (nav.previousBackStackEntry?.arguments?.getString("id") == id) back()
+        else nav.navigate("detail/$id")
+    }
     LaunchedEffect(Unit) { if (startId != null && nav.currentDestination?.route == "home") go("detail/$startId") }
     val wide = LocalConfiguration.current.screenWidthDp >= 840
     val results = remember(v.records,query,filter) {
@@ -314,16 +320,22 @@ class MainActivity : ComponentActivity() {
                     } else ListPane()
                 }
                 composable("detail/{id}") { entry ->
-                    val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
+                    val item = v.records.find { it.id == entry.arguments?.getString("id") }
+                        ?: return@composable
                     Row {
                         if (wide) {
                             Box(Modifier.weight(1f)) { ListPane(item.id) }
                             VerticalDivider()
                         }
-                        Box(Modifier.weight(1.1f)) { Detail(item,::back,{ go("edit/" + item.id) },{ go("backup") },::ask) }
+                        Box(Modifier.weight(1.1f)) { Detail(item,::back,{ go("edit/" + item.id) },{ go("backup") },::ask,
+                            ::followLink) { go("link/" + item.id) } }
                     }
                 }
                 composable("new/{type}") { Editor(null,it.arguments?.getString("type") == "developer",::back,::open,::ask) }
+                composable("link/{id}") { entry ->
+                    val provider = v.records.find { it.id == entry.arguments?.getString("id") && it.canProvide } ?: return@composable
+                    Editor(null,false,::back,::open,::ask,provider)
+                }
                 composable("edit/{id}") { entry ->
                     val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
                     Editor(item,item.dev,::back,::open,::ask)

@@ -150,26 +150,36 @@ object Json {
 
 object Payload {
     private val common = setOf("id","type","serviceId","serviceName","title","favorite","createdAt","updatedAt")
-    private fun decode(r: Obj): Record {
+    private fun decode(r: Obj, schema: Long): Record {
         val dev = r.str("type") == "developer"
-        val extra = if (dev) setOf("environment", "variables") else
-            setOf("identifier", "password") + (r.keys intersect setOf("label"))
+        val method = if (dev || schema == 1L) SignIn.Password
+            else SignIn.entries.single { it.code == r.str("signIn") }
+        val extra = when {
+            dev -> setOf("environment","variables")
+            schema == 1L -> setOf("identifier","password") + (r.keys intersect setOf("label"))
+            else -> setOf("identifier","signIn") + (r.keys intersect setOf("label","website","notes")) +
+                when (method) {
+                    SignIn.Password -> setOf("password")
+                    SignIn.Provider -> setOf("providerId")
+                    SignIn.Identity -> emptySet()
+                }
+        }
         require(r.keys == common + extra)
         return Record(r.str("id"), r.str("type"), r.str("serviceId"), r.str("serviceName"),
             r.str("title"), r["favorite"] as Boolean, r.str("createdAt"), r.str("updatedAt"),
-            r["label"] as String?, if (dev) "" else r.str("identifier"), if (dev) "" else r.str("password"),
+            r["label"] as String?, if (dev) "" else r.str("identifier"), (r["password"] as String?).orEmpty(),
             if (dev) r.str("environment") else "", if (dev) r.array("variables").map {
                 it.exact("name","value")
                 Variable(it.str("name"), it.str("value"))
-            } else emptyList())
+            } else emptyList(),method,r["providerId"] as String?,r["website"] as String?,r["notes"] as String?)
     }
 
-    // Emit v1 in lexical order directly, without per-record maps or sorts.
+    // Emit fields in lexical order directly, without per-record maps or sorts.
     private fun JsonGenerator.field(name: String, value: String) {
         writeFieldName(name)
         writeString(value)
     }
-    private fun JsonGenerator.record(r: Record) {
+    private fun JsonGenerator.record(r: Record, schema: Long) {
         writeStartObject()
         field("createdAt",r.createdAt)
         if (r.dev) field("environment",r.environment)
@@ -179,10 +189,13 @@ object Payload {
         if (!r.dev) {
             field("identifier",r.identifier)
             r.label?.let { field("label",it) }
-            field("password",r.password)
+            r.notes?.let { field("notes",it) }
+            if (r.signIn == SignIn.Password) field("password",r.password)
+            r.providerId?.let { field("providerId",it) }
         }
         field("serviceId",r.serviceId)
         field("serviceName",r.serviceName)
+        if (!r.dev && schema == 2L) field("signIn",r.signIn.code)
         field("title",r.title)
         field("type",r.type)
         field("updatedAt",r.updatedAt)
@@ -197,11 +210,14 @@ object Payload {
             }
             writeEndArray()
         }
+        r.website?.let { field("website",it) }
         writeEndObject()
     }
 
     fun bytes(v: Vault, date: String? = null): ByteArray {
         v.validate()
+        // Keep the original byte representation until an account uses a new field.
+        val schema = if (v.records.any { it.needsV2 }) 2L else 1L
         // Reserve the exact increase in ASCII metadata for a future verified export.
         val reserve = if (date == null) maxOf(0, 30 - v.lastExport.orEmpty().length +
             v.revision.toString().length - v.backedUp.toString().length) else 0
@@ -214,14 +230,14 @@ object Payload {
             } else g.field("exportedAt",timestamp(date))
             g.writeFieldName("records")
             g.writeStartArray()
-            for (r in v.records) g.record(r)
+            for (r in v.records) g.record(r,schema)
             g.writeEndArray()
             if (date == null) {
                 g.writeFieldName("revision")
                 g.writeNumber(v.revision)
             }
             g.writeFieldName("schemaVersion")
-            g.writeNumber(1L)
+            g.writeNumber(schema)
             g.writeEndObject()
         }
     }
@@ -229,11 +245,11 @@ object Payload {
     fun open(bytes: ByteArray, portable: Boolean): Pair<Vault, String?> {
         val o = Json.parse(bytes, payload = true)
         val schema = o["schemaVersion"] as Long
-        if (schema > 1) throw NewerFormat()
-        require(schema == 1L)
+        if (schema > 2) throw NewerFormat()
+        require(schema in 1L..2L)
         if (portable) o.exact("schemaVersion","records","exportedAt")
         else o.exact("schemaVersion","records","revision","backedUp","lastExport")
-        val records = o.array("records").map(::decode)
+        val records = o.array("records").map { decode(it,schema) }
         val vault = if (portable) Vault(records) else Vault(records, o["revision"] as Long,
             o["backedUp"] as Long, o.str("lastExport").ifEmpty { null }?.let(::timestamp))
         vault.validate()
