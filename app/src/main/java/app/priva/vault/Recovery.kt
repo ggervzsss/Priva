@@ -51,6 +51,8 @@ import java.time.format.DateTimeFormatter
             Option(Icons.Outlined.SaveAlt,"Export encrypted backup","Save a snapshot to Downloads/Priva.") { go("export") }
             Option(Icons.Outlined.FileOpen,"Import backup","Review items before merging. You’ll need to unlock again.") { activity.pick() }
         }
+        Gap()
+        Note("Existing backups keep their original passphrases when you change the vault passphrase.")
         Heading("Moving phones?")
         Text("Copy the file by cable or USB storage to local Downloads. On the new phone, open Priva and choose Restore backup. Changes on either device won’t update the other.")
         Gap()
@@ -64,7 +66,7 @@ import java.time.format.DateTimeFormatter
     var verified by remember { mutableStateOf(false) }
     val name = remember { "Priva-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".priva.json" }
     DisposableEffect(Unit) { onDispose { session.forgetVerification() } }
-    key(verified,pass != null,ui.verified) {
+    Step((verified && ui.verified) to (pass != null)) {
         Page("Export encrypted backup",back) {
             when {
                 !verified || !ui.verified -> {
@@ -98,25 +100,27 @@ import java.time.format.DateTimeFormatter
     val s = ui
     val backup = s.backup
     BackHandler { session.cancelImport() }
-    when {
-        backup == null -> Page(if (s.exists) "Import backup" else "Restore backup",session::cancelImport) {
-            var pass by remember { mutableStateOf("") }
-            Heading("Open encrypted file")
-            Text("Enter the backup passphrase you chose when exporting this file.")
-            Gap(18)
-            SecretField("Backup passphrase",pass,"backup") { pass = it }
-            Gap(20)
-            Primary("Open backup") { session.inspect(pass) }
-            Gap()
-            Alternative("Cancel",session::cancelImport)
+    Step((backup != null) to s.restoreNew) {
+        when {
+            backup == null -> Page(if (s.exists) "Import backup" else "Restore backup",session::cancelImport) {
+                var pass by remember { mutableStateOf("") }
+                Heading("Open encrypted file")
+                Text("Enter the backup passphrase you chose when exporting this file.")
+                Gap(18)
+                SecretField("Backup passphrase",pass,"backup") { pass = it }
+                Gap(20)
+                Primary("Open backup") { session.inspect(pass) }
+                Gap()
+                Alternative("Cancel",session::cancelImport)
+            }
+            s.restoreNew -> Page("Restore vault",session::cancelImport) {
+                Heading("Choose a new vault passphrase")
+                Text("This unlocks the new vault on this device. The original backup stays unchanged.")
+                Gap(18)
+                PairFields("New vault passphrase","Restore vault",session::create)
+            }
+            else -> ReviewBackup(s.vault,backup)
         }
-        s.restoreNew -> Page("Restore vault",session::cancelImport) {
-            Heading("Choose a new vault passphrase")
-            Text("This unlocks the new vault on this device. The original backup stays unchanged.")
-            Gap(18)
-            PairFields("New vault passphrase","Restore vault",session::create)
-        }
-        else -> ReviewBackup(s.vault,backup)
     }
 }
 @Composable fun ReviewBackup(v: Vault?, backup: Backup) {

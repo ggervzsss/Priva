@@ -22,7 +22,7 @@ MediaStore publication happens after reopening the pending download and comparin
 
 ## Display and input
 
-Priva retains [Android screenshot protection](https://developer.android.com/security/fraud-prevention/activities#flag_secure) for the activity, dialogs and bottom sheet. Recents screenshots are disabled. During a [window focus handoff](https://developer.android.com/reference/android/app/Activity#onWindowFocusChanged(boolean)), only a focused, attached Priva modal can leave the masked activity visible. Android biometric prompts and unrelated windows get an opaque themed cover. See the [window tests](interior/README.md).
+Priva retains [Android screenshot protection](https://developer.android.com/security/fraud-prevention/activities#flag_secure) for the activity, dialogs and bottom sheet. Recents screenshots are disabled. During a [window focus handoff](https://developer.android.com/reference/android/app/Activity#onWindowFocusChanged(boolean)), only a focused, attached Priva modal can leave the masked activity visible. Android biometric prompts and unrelated windows get an opaque themed cover. The [Add sheet and brief action confirmations](motion/README.md) render inside the secure activity. The sheet requires no focus handoff. Lock removes both with the session. See the [window tests](interior/README.md).
 
 The activity requests that Android suppress non-system overlays. Secret inputs clear accessibility event text and previous text as well as node text. They retain the password flag and hidden or revealed state. This limits incidental disclosure. It does not establish that the entire app is inaccessible to a malicious accessibility service or that every screen reader announces controls correctly.
 

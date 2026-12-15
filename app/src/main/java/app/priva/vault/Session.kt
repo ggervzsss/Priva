@@ -24,6 +24,7 @@ data class Ui(
     val busy: Boolean = false,
     val error: String? = null,
     val notice: String? = null,
+    val feedback: Feedback? = null,
     val reveal: String? = null,
     val offerBio: Boolean = false,
     val reminder: Boolean = false,
@@ -111,7 +112,11 @@ class Session(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean("warned",true).apply()
         try { copies.copy(value) } catch (_: Exception) { error("Couldn’t copy. Try again.") }
     }
-    fun error(s: String?) { state.value = now.copy(error = s) }
+    fun clearFeedback() { state.value = now.copy(feedback = null) }
+    private fun confirm(kind: Confirmation) {
+        state.value = now.copy(feedback = Feedback(kind))
+    }
+    fun error(s: String?) { state.value = now.copy(error = s,feedback = if (s == null) now.feedback else null) }
     fun dismiss() {
         if (now.reminder) prefs.edit().putBoolean("reminded",true).apply()
         state.value = now.copy(notice = null, reminder = false, offerBio = false, error = null)
@@ -121,7 +126,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         if (now.busy) return
         val generation = now.generation
         hide()
-        state.value = now.copy(busy = true,error = null,notice = null)
+        state.value = now.copy(busy = true,error = null,notice = null,feedback = null)
         task = viewModelScope.launch {
             try { work() }
             catch (e: CancellationException) { throw e }
@@ -178,11 +183,13 @@ class Session(app: Application) : AndroidViewModel(app) {
             repo.unlock(current).use { require(MessageDigest.isEqual(it.key.raw,key!!.raw)) }
             val rotated = key!!.duplicate().use { repo.rotate(it,next,now.vault!!) }
             enter(rotated,true)
-            state.value = now.copy(notice = "Passphrase changed. Older backups still use their own passphrases.")
+            confirm(Confirmation.Passphrase)
             done()
         }
     fun disableBio() {
-        runCatching { bio.disable() }.onFailure { error("Couldn’t remove biometrics. Try again.") }
+        runCatching { bio.disable() }
+            .onSuccess { if (!bio.enabled) confirm(Confirmation.BioOff) }
+            .onFailure { error("Couldn’t remove biometrics. Try again.") }
         state.value = now.copy(bioEnabled = bio.enabled)
     }
     fun enableBiometrics(activity: Activity, phrase: String, done: () -> Unit) =
@@ -199,14 +206,14 @@ class Session(app: Application) : AndroidViewModel(app) {
     private fun beginPrompt(activity: Activity, enroll: Boolean, verified: (() -> Unit)?) {
         val generation = now.generation
         val fallback = "Biometric unlock unavailable. Use your passphrase."
-        state.value = now.copy(offerBio = false, busy = true, error = null)
+        state.value = now.copy(offerBio = false, busy = true, error = null, feedback = null)
         try {
             prompt = bio.prompt(activity,if (enroll) key!!.raw else null) { raw ->
                 if (generation != now.generation) { raw?.fill(0); return@prompt }
                 prompt = null
                 state.value = now.copy(busy = false,bioEnabled = bio.enabled)
                 if (raw == null) error(fallback)
-                else if (enroll) state.value = now.copy(notice = "Biometric unlock is on.")
+                else if (enroll) confirm(Confirmation.BioOn)
                 else runTask(fallback) {
                     val opened = try { repo.biometric(raw) } finally { raw.fill(0) }
                     if (verified == null) enter(opened)
@@ -237,14 +244,22 @@ class Session(app: Application) : AndroidViewModel(app) {
     fun save(item: Record, editing: Boolean, done: () -> Unit) =
         runTask("Couldn’t save. Check the fields and device storage, then try again.") {
             val v = now.vault!!
-            require(editing == v.records.any { it.id == item.id })
+            val previous = v.records.find { it.id == item.id }
+            require(editing == (previous != null))
             commit(v.changed(if (editing) v.records.map { if (it.id == item.id) item else it } else v.records + item))
+            confirm(when {
+                previous == null -> if (item.dev) Confirmation.GroupSaved else Confirmation.AccountSaved
+                previous.favorite == item.favorite -> Confirmation.Updated
+                item.favorite -> Confirmation.Pinned
+                else -> Confirmation.Unpinned
+            })
             done()
         }
     fun delete(id: String,done: () -> Unit) = runTask("Couldn’t delete. Try again.") {
         val v = now.vault!!
         commit(v.changed(v.records.filterNot { it.id == id }))
         detail = null
+        confirm(Confirmation.Deleted)
         done()
     }
     fun selected(uri: Uri?, rejected: Boolean = false) {

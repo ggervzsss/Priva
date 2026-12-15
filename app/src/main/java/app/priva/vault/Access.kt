@@ -46,54 +46,56 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
     val session = vm
     val activity = LocalActivity.current as MainActivity
     var creating by remember { mutableStateOf(false) }
-    if (creating) {
-        val cancel = { creating = false; session.hide(); session.error(null) }
-        BackHandler { cancel() }
-        Page("Create vault",cancel) {
-            Gap()
-            Text("Choose a passphrase",style = type.headlineMedium)
-            Gap()
-            Text("Only this device holds your vault. If you lose it, you’ll need a backup and its passphrase.")
-            Gap(24)
-            PairFields("Vault passphrase","Create vault",session::create)
-        }
-    } else BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < 520.dp
-        val msg = @Composable {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Seal(134.dp)
-                Gap(16)
-                Text("Priva",style = type.displaySmall)
-                Gap(10)
-                Text("Your offline vault for logins\nand developer secrets.",style = type.bodyLarge,
-                    color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
+    Step(creating,back = !creating) {
+        if (creating) {
+            val cancel = { creating = false; session.hide(); session.error(null) }
+            BackHandler { cancel() }
+            Page("Create vault",cancel) {
+                Gap()
+                Text("Choose a passphrase",style = type.headlineMedium)
+                Gap()
+                Text("Only this device holds your vault. If you lose it, you’ll need a backup and its passphrase.")
+                Gap(24)
+                PairFields("Vault passphrase","Create vault",session::create)
             }
-        }
-        val buttons = @Composable {
-            Column(Modifier.widthIn(max = 420.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(Modifier.fillMaxWidth().dockGlass().padding(12.dp)) {
-                    Primary("Create vault",Icons.Outlined.Add) { creating = true }
-                    Gap()
-                    Alternative("Restore backup") { activity.pick() }
+        } else BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compact = maxHeight < 520.dp
+            val msg = @Composable {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Seal(134.dp)
+                    Gap(16)
+                    Text("Priva",style = type.displaySmall)
+                    Gap(10)
+                    Text("Your offline vault for logins\nand developer secrets.",style = type.bodyLarge,
+                        color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
                 }
-                Gap(20)
-                Text("Priva can’t email you a reset link.\nKeep your passphrase somewhere safe.",
-                    style = type.bodyMedium,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
             }
-        }
-        if (maxWidth >= 700.dp) {
-            Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f),contentAlignment = Alignment.Center) { msg() }
-                Box(Modifier.weight(1f),contentAlignment = Alignment.Center) { buttons() }
+            val buttons = @Composable {
+                Column(Modifier.widthIn(max = 420.dp),horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxWidth().dockGlass().padding(12.dp)) {
+                        Primary("Create vault",Icons.Outlined.Add) { creating = true }
+                        Gap()
+                        Alternative("Restore backup") { activity.pick() }
+                    }
+                    Gap(20)
+                    Text("Priva can’t email you a reset link.\nKeep your passphrase somewhere safe.",
+                        style = type.bodyMedium,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
+                }
             }
-        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp,vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.weight(1f))
-            msg()
-            Gap(if (compact) 24 else 56)
-            Spacer(Modifier.weight(1f))
-            buttons()
+            if (maxWidth >= 700.dp) {
+                Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f),contentAlignment = Alignment.Center) { msg() }
+                    Box(Modifier.weight(1f),contentAlignment = Alignment.Center) { buttons() }
+                }
+            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp,vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.weight(1f))
+                msg()
+                Gap(if (compact) 24 else 56)
+                Spacer(Modifier.weight(1f))
+                buttons()
+            }
         }
     }
 }
@@ -136,26 +138,29 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
     }
 }
 @Composable fun Locked() {
+    val session = vm
     var help by remember { mutableStateOf(false) }
-    if (help) {
-        BackHandler { help = false }
-        Page("Can’t unlock?",{ help = false }) {
-            Text("Priva can’t reset your passphrase. If biometrics still work, unlock and export a backup with fresh verification.")
-            Gap()
-            Text("Copy an encrypted backup to another phone. Install Priva, choose Restore backup and enter the backup passphrase. Check your items there before clearing this phone.")
-            Gap()
-            Text("Clearing app data destroys the vault and any changes since export.",color = colors.error)
-        }
-    } else Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = 440.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-            Seal(104.dp)
-            Gap(18)
-            Text("Unlock Priva",style = type.headlineMedium)
-            if (ui.incoming != null) { Gap(); Note("Unlock this vault before importing the backup.") }
-            Gap(28)
-            Column(Modifier.fillMaxWidth().dockGlass().padding(16.dp)) { Verify("Unlock") }
-            Gap()
-            TextButton(onClick = { help = true }) { Text("Can’t unlock?") }
+    Step(help,back = !help) {
+        if (help) {
+            BackHandler { help = false }
+            Page("Can’t unlock?",{ help = false }) {
+                Text("Priva can’t reset your passphrase. If biometrics still work, unlock and export a backup with fresh verification.")
+                Gap()
+                Text("Copy an encrypted backup to another phone. Install Priva, choose Restore backup and enter the backup passphrase. Check your items there before clearing this phone.")
+                Gap()
+                Text("Clearing app data destroys the vault and any changes since export.",color = colors.error)
+            }
+        } else Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),contentAlignment = Alignment.Center) {
+            Column(Modifier.widthIn(max = 440.dp),horizontalAlignment = Alignment.CenterHorizontally) {
+                Seal(104.dp)
+                Gap(18)
+                Text("Unlock Priva",style = type.headlineMedium)
+                if (ui.incoming != null) { Gap(); Note("Unlock this vault before importing the backup.") }
+                Gap(28)
+                Column(Modifier.fillMaxWidth().dockGlass().padding(16.dp)) { Verify("Unlock") }
+                Gap()
+                TextButton(onClick = { session.hide(); help = true }) { Text("Can’t unlock?") }
+            }
         }
     }
 }

@@ -41,15 +41,14 @@ internal class PrivacyCover(context: Context) : FrameLayout(context) {
 
 // Only an attached, focused Priva window can keep the masked activity visible.
 // A Boolean "dialog open" would also allow an external window on top of the dialog.
-@Composable internal fun SecureModalFocus(sheet: Boolean = false) {
+@Composable internal fun SecureModalFocus() {
     val host = LocalActivity.current as MainActivity
     val view = LocalView.current
     val dim = if (dark) .26f else .18f
-    DisposableEffect(view,host,dim,sheet) {
+    DisposableEffect(view,host,dim) {
         val root = view.rootView
         val dialog = (view.parent as? DialogWindowProvider)?.window
-        // A sheet draws its own scrim. Avoid stacking platform and Compose dimming.
-        dialog?.setDimAmount(if (sheet) 0f else dim)
+        dialog?.setDimAmount(dim)
         val listener = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
             // The activity cover is below this window. Hide the dialog's own
             // labels too if another window takes focus while it stays mounted.

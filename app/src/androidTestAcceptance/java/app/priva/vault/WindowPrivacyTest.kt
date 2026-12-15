@@ -82,7 +82,7 @@ class WindowPrivacyTest {
         action { dismiss() }
         icon("Add")
         rule.onNodeWithText("Account").assertIsDisplayed()
-        render("add",dialog = true)
+        render("add")
         choose("Account")
         choose("Google")
         render("editor")
@@ -131,7 +131,7 @@ class WindowPrivacyTest {
         icon("Back")
         icon("Back")
         icon("Add")
-        render("reduced",dialog = true)
+        render("reduced")
         choose("Developer secret")
         icon("Back")
         action { set(Appearance("Light")) }
@@ -139,7 +139,7 @@ class WindowPrivacyTest {
         render("locked")
         action { unlock(TEST_KEY) }
         icon("Add")
-        render("reopened",dialog = true)
+        render("reopened")
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         assertNull(session.now.vault)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
@@ -162,6 +162,102 @@ class WindowPrivacyTest {
         }
         rule.waitUntil(10000) { rule.activity.hasWindowFocus() && cover.visibility == View.GONE }
         assertFalse(session.now.bioEnabled)
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+    }
+
+    @Test fun addContinuity() {
+        check(!session.now.exists)
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        val draws = mutableListOf<Boolean>()
+        var losses = 0
+        val observer = rule.activity.window.decorView.viewTreeObserver
+        val listener = android.view.ViewTreeObserver.OnDrawListener { draws += cover.visibility == View.VISIBLE }
+        val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { if (!it) losses++ }
+        rule.runOnIdle {
+            observer.addOnDrawListener(listener)
+            observer.addOnWindowFocusChangeListener(focus)
+        }
+        try {
+            repeat(4) {
+                icon("Add")
+                rule.onNodeWithText("Account").assertIsDisplayed()
+                androidx.test.espresso.Espresso.pressBack()
+                rule.onNodeWithContentDescription("Add").assertIsDisplayed()
+            }
+        } finally {
+            rule.runOnUiThread {
+                observer.removeOnDrawListener(listener)
+                observer.removeOnWindowFocusChangeListener(focus)
+            }
+        }
+        assertTrue("focus losses=$losses, shield frames=${draws.count { it }}/${draws.size}",
+            losses == 0 && draws.isNotEmpty() && draws.none { it })
+    }
+
+    @Test fun motionAndFeedback() {
+        check(!session.now.exists)
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        val sample = samples().first().copy(favorite = false)
+        action { save(sample,false) {} }
+        rule.onNodeWithText("Account saved").assertIsDisplayed()
+        assertNull(session.now.notice)
+        val toast = rule.onNodeWithText("Account saved").getUnclippedBoundsInRoot()
+        val dock = rule.onNodeWithContentDescription("Add").getUnclippedBoundsInRoot()
+        assertTrue(toast.bottom < dock.top)
+        render("saved")
+        choose("Personal")
+        icon("Add to favorites")
+        rule.waitUntil(10000) { session.now.feedback?.confirmation == Confirmation.Pinned }
+        rule.onNodeWithText("Added to favorites").assertIsDisplayed()
+        rule.onNodeWithText("Account saved").assertDoesNotExist()
+        render("favorite")
+        icon("Remove from favorites")
+        rule.waitUntil(10000) { session.now.feedback?.confirmation == Confirmation.Unpinned }
+        rule.onNodeWithText("Removed from favorites").assertIsDisplayed()
+        rule.waitUntil(15000) { session.now.feedback == null }
+        rule.onNodeWithText("Removed from favorites").assertDoesNotExist()
+        icon("Back")
+        val clock = rule.mainClock
+        for (reduced in listOf(false,true)) {
+            action { set(Appearance(if (reduced) "Dark" else "Light",reduced = reduced)) }
+            val mode = if (reduced) "still" else "motion"
+            render(mode + "home")
+            clock.autoAdvance = false
+            try {
+                icon("Settings")
+                clock.advanceTimeBy(96)
+                render(mode + "forward")
+                clock.advanceTimeBy(320)
+                render(mode + "settings")
+                icon("Back")
+                clock.advanceTimeBy(112)
+                render(mode + "return")
+                clock.advanceTimeBy(320)
+            } finally { clock.autoAdvance = true }
+            icon("Add")
+            render(mode + "sheet")
+            rule.onNodeWithContentDescription("Settings").assertDoesNotExist()
+            rule.onNodeWithContentDescription("Dismiss").performClick()
+            rule.onNodeWithContentDescription("Add").assertIsDisplayed()
+        }
+        action { set(Appearance("Light")) }
+        icon("Add")
+        rule.onNodeWithText("What would you like to save?").performTouchInput {
+            swipe(center,center.copy(y = center.y + 450f),200)
+        }
+        rule.onNodeWithContentDescription("Add").assertIsDisplayed()
+        choose("Personal")
+        choose("Delete account")
+        choose("Delete")
+        rule.waitUntil(10000) { session.now.feedback?.confirmation == Confirmation.Deleted }
+        rule.onNodeWithText("Item deleted").assertIsDisplayed()
+        render("deleted")
+        action { lock() }
+        assertNull(session.now.feedback)
+        rule.onNodeWithText("Item deleted").assertDoesNotExist()
         rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
     }
 }

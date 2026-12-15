@@ -43,8 +43,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.navigation.NavController
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -177,8 +177,26 @@ class MainActivity : ComponentActivity() {
     val s = ui
     val session = vm
     val activity = LocalActivity.current as MainActivity
-    Column(Modifier.fillMaxSize().vaultCanvas().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    Box(Modifier.fillMaxSize().vaultCanvas()) {
+        if (s.vault != null && s.incoming == null) VaultNavigation(s.vault)
+        else ScreenFrame {
+            when {
+                s.exists && s.vault == null -> Locked()
+                s.incoming != null -> Restore()
+                else -> Welcome()
+            }
+        }
+    }
+    if (s.offerBio) Confirm("Unlock with biometrics?","You can still use your vault passphrase.",
+        "Enable","Maybe later",session::dismiss) { session.biometric(activity,enroll = true) }
+}
+
+@Composable private fun ScreenFrame(blocked: Boolean = false, content: @Composable () -> Unit) {
+    val s = ui
+    val session = vm
+    val shield = if (blocked) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
+        else Modifier
+    Column(shield.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         if (s.error != null || s.notice != null) {
             val error = s.error != null
             Surface(color = if (error) colors.errorContainer else colors.primaryContainer) {
@@ -191,20 +209,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         Box(Modifier.weight(1f)) {
-            when {
-                s.exists && s.vault == null -> Locked()
-                s.incoming != null -> Restore()
-                s.vault == null -> Welcome()
-                else -> VaultNavigation(s.vault)
-            }
+            content()
             if (s.busy) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
                 Box(Modifier.matchParentSize().clickable(interactionSource = null,indication = null) {})
                 BackHandler {}
             }
         }
     }
-    if (s.offerBio) Confirm("Unlock with biometrics?","You can still use your vault passphrase.",
-        "Enable","Maybe later",session::dismiss) { session.biometric(activity,enroll = true) }
 }
 
 @Composable fun VaultNavigation(v: Vault) {
@@ -217,6 +229,17 @@ class MainActivity : ComponentActivity() {
             navigatorProvider.addNavigator(DialogNavigator())
         }
     }
+    val sheet = remember { MutableTransitionState(false) }
+    // An outgoing destination stays composed until the transition ends.
+    // Track the actual route, so its disposal cannot clear a newer detail.
+    DisposableEffect(nav) {
+        val listener = NavController.OnDestinationChangedListener { _,destination,args ->
+            session.hide()
+            session.detail = if (destination.route == "detail/{id}") args?.getString("id") else null
+        }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose { nav.removeOnDestinationChangedListener(listener); session.detail = null }
+    }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableIntStateOf(0) }
     val startId = ui.returnId
@@ -226,10 +249,10 @@ class MainActivity : ComponentActivity() {
         nav.navigate(route) { launchSingleTop = true }
     }
     fun back() { session.hide(); session.error(null); nav.popBackStack() }
-    fun home() { session.hide(); nav.popBackStack("home",false) }
     fun open(id: String) {
-        home()
-        go("detail/$id")
+        session.hide()
+        session.error(null)
+        nav.navigate("detail/$id") { popUpTo("home"); launchSingleTop = true }
     }
     LaunchedEffect(Unit) { if (startId != null && nav.currentDestination?.route == "home") go("detail/$startId") }
     val wide = LocalConfiguration.current.screenWidthDp >= 840
@@ -243,59 +266,69 @@ class MainActivity : ComponentActivity() {
         } }.sortedBy { it.title.lowercase() }.partition { it.favorite }
     }
     @Composable fun ListPane(selected: String? = null) {
-        Home(v,results,query,{ query = it },filter,{ filter = it },selected,::go,::open)
+        Home(v,results,query,{ query = it },filter,{ filter = it },selected,{
+            session.hide()
+            session.clearFeedback()
+            sheet.targetState = true
+        },::go,::open)
     }
-    NavHost(nav,startDestination = "home",enterTransition = { EnterTransition.None },
-        exitTransition = { ExitTransition.None },popEnterTransition = { EnterTransition.None },
-        popExitTransition = { ExitTransition.None }) {
-        composable("home") {
-            if (wide && v.records.isEmpty()) {
-                Box(Modifier.fillMaxSize(),contentAlignment = Alignment.TopCenter) {
-                    Box(Modifier.widthIn(max = 580.dp)) { ListPane() }
-                }
-            } else if (wide) Row {
-                Box(Modifier.weight(1f)) { ListPane() }
-                VerticalDivider()
-                Box(Modifier.weight(1.1f).fillMaxHeight(),contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Mark(60.dp); Gap()
-                        if (results.first.isEmpty() && results.second.isEmpty()) {
-                            Text("No item selected", style = type.headlineSmall)
-                            Note("Change your search or clear the filters.")
-                        } else {
-                            Text("Select an item", style = type.headlineSmall)
-                            Note("Your details will appear here.")
+    val motion = pageMotion()
+    val current by nav.currentBackStackEntryAsState()
+    Box(Modifier.fillMaxSize()) {
+        ScreenFrame(blocked = sheet.targetState || !sheet.isIdle) {
+            NavHost(nav,startDestination = "home",enterTransition = { motion.enter() },
+                exitTransition = { motion.exit() },popEnterTransition = { motion.enter(back = true) },
+                popExitTransition = { motion.exit(back = true) }) {
+                composable("home") {
+                    if (wide && v.records.isEmpty()) {
+                        Box(Modifier.fillMaxSize(),contentAlignment = Alignment.TopCenter) {
+                            Box(Modifier.widthIn(max = 580.dp)) { ListPane() }
                         }
+                    } else if (wide) Row {
+                        Box(Modifier.weight(1f)) { ListPane() }
+                        VerticalDivider()
+                        Box(Modifier.weight(1.1f).fillMaxHeight(),contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Mark(60.dp); Gap()
+                                if (results.first.isEmpty() && results.second.isEmpty()) {
+                                    Text("No item selected", style = type.headlineSmall)
+                                    Note("Change your search or clear the filters.")
+                                } else {
+                                    Text("Select an item", style = type.headlineSmall)
+                                    Note("Your details will appear here.")
+                                }
+                            }
+                        }
+                    } else ListPane()
+                }
+                composable("detail/{id}") { entry ->
+                    val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
+                    Row {
+                        if (wide) {
+                            Box(Modifier.weight(1f)) { ListPane(item.id) }
+                            VerticalDivider()
+                        }
+                        Box(Modifier.weight(1.1f)) { Detail(item,::back,{ go("edit/" + item.id) },{ go("backup") }) }
                     }
                 }
-            } else ListPane()
-        }
-        composable("detail/{id}") { entry ->
-            val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
-            DisposableEffect(item.id) {
-                session.detail = item.id
-                onDispose { session.detail = null; session.hide() }
-            }
-            Row {
-                if (wide) {
-                    Box(Modifier.weight(1f)) { ListPane(item.id) }
-                    VerticalDivider()
+                composable("new/{type}") { Editor(null,it.arguments?.getString("type") == "developer",::back,::open) }
+                composable("edit/{id}") { entry ->
+                    val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
+                    Editor(item,item.dev,::back,::open)
                 }
-                Box(Modifier.weight(1.1f)) { Detail(item,::back,{ go("edit/" + item.id) },{ go("backup") }) }
+                composable("settings") { Settings(::back,::go) }
+                composable("security") { Security(::back,::go) }
+                composable("change") { ChangePass(::back) }
+                composable("appearance") { AppearancePage(::back) }
+                composable("backup") { BackupPage(v,::back,::go) }
+                composable("export") { Export(::back) }
+                composable("help") { Help(::back,::go) }
+                composable("licenses") { Licenses(::back) }
             }
         }
-        composable("new/{type}") { Editor(null,it.arguments?.getString("type") == "developer",::back,::open) }
-        composable("edit/{id}") { entry ->
-            val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
-            Editor(item,item.dev,::back,::open)
+        if (!sheet.targetState && sheet.isIdle && !ui.offerBio) {
+            FeedbackHost(aboveDock = wide || current?.destination?.route == "home")
         }
-        composable("settings") { Settings(::back,::go) }
-        composable("security") { Security(::back,::go) }
-        composable("change") { ChangePass(::back) }
-        composable("appearance") { AppearancePage(::back) }
-        composable("backup") { BackupPage(v,::back,::go) }
-        composable("export") { Export(::back) }
-        composable("help") { Help(::back,::go) }
-        composable("licenses") { Licenses(::back) }
+        AddSheet(sheet,::go)
     }
 }

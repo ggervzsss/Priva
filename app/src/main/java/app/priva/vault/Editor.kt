@@ -108,114 +108,116 @@ private val environments = listOf("Development","Test","Staging","Production")
         val item = draft.copy(updatedAt = utc())
         session.save(item,existing != null) { open(item.id) }
     }
-    if (picker) PickerPage(dev,::leave) { service ->
-        val suggest = dev && service.id == "google-auth" && draft.variables == listOf(Variable())
-        draft = draft.copy(serviceId = service.id,serviceName = service.name,
-            title = if (!dev && (draft.title.isEmpty() || draft.title == draft.serviceName)) service.name else draft.title,
-            variables = if (suggest) listOf(Variable("GOOGLE_CLIENT_ID"),Variable("GOOGLE_CLIENT_SECRET")) else draft.variables)
-        picker = false
-    } else Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally) {
-        val title = when {
-            dev && existing == null -> "New developer secret"
-            dev -> "Edit developer secret"
-            existing == null -> "New account"
-            else -> "Edit account"
-        }
-        Top(title,::leave)
-        Column(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth().verticalScroll(scroll).padding(edge)) {
-            Box(Modifier.fillMaxWidth().frosted(RoundedCornerShape(24.dp))) {
-                Row(Modifier.fillMaxWidth().clickable { session.hide(); picker = true }.padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ServiceMedallion(draft.service,56.dp)
-                    Column(Modifier.weight(1f)) { Note("Service"); Text(draft.serviceName,style = type.titleMedium) }
-                    Icon(Icons.Outlined.SwapHoriz,"Change service",tint = colors.primary)
-                }
+    Step(picker,back = picker) {
+        if (picker) PickerPage(dev,::leave) { service ->
+            val suggest = dev && service.id == "google-auth" && draft.variables == listOf(Variable())
+            draft = draft.copy(serviceId = service.id,serviceName = service.name,
+                title = if (!dev && (draft.title.isEmpty() || draft.title == draft.serviceName)) service.name else draft.title,
+                variables = if (suggest) listOf(Variable("GOOGLE_CLIENT_ID"),Variable("GOOGLE_CLIENT_SECRET")) else draft.variables)
+            picker = false
+        } else Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally) {
+            val title = when {
+                dev && existing == null -> "New developer secret"
+                dev -> "Edit developer secret"
+                existing == null -> "New account"
+                else -> "Edit account"
             }
-            Gap(14)
-            val field = if (dev) "Project" else "Title"
-            Field(field,draft.title,issue = if (check && !draft.title.validText(100)) "Enter 1–100 characters." else null) {
-                draft = draft.copy(title = it)
-            }
-            Gap(10)
-            if (dev) {
-                Heading("Environment")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (environments + "Custom").forEach { env ->
-                        FilterChip(if (env == "Custom") custom else !custom && draft.environment == env,
-                            onClick = {
-                                custom = env == "Custom"
-                                draft = draft.copy(environment = if (custom) "" else env)
-                            },label = { Text(env) })
+            Top(title,::leave)
+            Column(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth().verticalScroll(scroll).padding(edge)) {
+                Box(Modifier.fillMaxWidth().frosted(RoundedCornerShape(24.dp))) {
+                    Row(Modifier.fillMaxWidth().clickable { session.hide(); picker = true }.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ServiceMedallion(draft.service,56.dp)
+                        Column(Modifier.weight(1f)) { Note("Service"); Text(draft.serviceName,style = type.titleMedium) }
+                        Icon(Icons.Outlined.SwapHoriz,"Change service",tint = colors.primary)
                     }
                 }
-                if (custom) Field("Custom environment",draft.environment) { draft = draft.copy(environment = it) }
-                if (check && !draft.environment.validText(40)) Problem("Choose an environment or enter up to 40 characters.")
-                draft.variables.forEachIndexed { index, variable ->
-                    val requester = remember { FocusRequester() }
-                    val bring = remember { BringIntoViewRequester() }
-                    LaunchedEffect(focus) {
-                        if (focus == index) {
-                            requester.requestFocus()
-                            delay(200)
-                            bring.bringIntoView()
-                            focus = -1
-                        }
-                    }
-                    fun update(v: Variable) {
-                        draft = draft.copy(variables = draft.variables.toMutableList().apply { set(index,v) })
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Heading("Variable " + (index+1))
-                        Spacer(Modifier.weight(1f))
-                        if (draft.variables.size > 1) Action(Icons.Outlined.RemoveCircleOutline,"Remove variable " + (index+1)) {
-                            session.hide()
-                            draft = draft.copy(variables = draft.variables.filterIndexed { i,_ -> i != index })
-                        }
-                    }
-                    Field("Variable name",variable.name,Modifier.focusRequester(requester).bringIntoViewRequester(bring),
-                        if (check) nameErrors[index] else null) { update(variable.copy(name = it)) }
-                    Gap(12)
-                    SecretField("Value",variable.value,"variable$index",
-                        if (check && !variable.value.validSecret()) "Enter 1–16,384 UTF-8 bytes." else null,true) {
-                        update(variable.copy(value = it))
-                    }
+                Gap(14)
+                val field = if (dev) "Project" else "Title"
+                Field(field,draft.title,issue = if (check && !draft.title.validText(100)) "Enter 1–100 characters." else null) {
+                    draft = draft.copy(title = it)
                 }
                 Gap(10)
-                if (draft.variables.size < 50) TextButton(onClick = {
+                if (dev) {
+                    Heading("Environment")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (environments + "Custom").forEach { env ->
+                            FilterChip(if (env == "Custom") custom else !custom && draft.environment == env,
+                                onClick = {
+                                    custom = env == "Custom"
+                                    draft = draft.copy(environment = if (custom) "" else env)
+                                },label = { Text(env) })
+                        }
+                    }
+                    if (custom) Field("Custom environment",draft.environment) { draft = draft.copy(environment = it) }
+                    if (check && !draft.environment.validText(40)) Problem("Choose an environment or enter up to 40 characters.")
+                    draft.variables.forEachIndexed { index, variable ->
+                        val requester = remember { FocusRequester() }
+                        val bring = remember { BringIntoViewRequester() }
+                        LaunchedEffect(focus) {
+                            if (focus == index) {
+                                requester.requestFocus()
+                                delay(200)
+                                bring.bringIntoView()
+                                focus = -1
+                            }
+                        }
+                        fun update(v: Variable) {
+                            draft = draft.copy(variables = draft.variables.toMutableList().apply { set(index,v) })
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Heading("Variable " + (index+1))
+                            Spacer(Modifier.weight(1f))
+                            if (draft.variables.size > 1) Action(Icons.Outlined.RemoveCircleOutline,"Remove variable " + (index+1)) {
+                                session.hide()
+                                draft = draft.copy(variables = draft.variables.filterIndexed { i,_ -> i != index })
+                            }
+                        }
+                        Field("Variable name",variable.name,Modifier.focusRequester(requester).bringIntoViewRequester(bring),
+                            if (check) nameErrors[index] else null) { update(variable.copy(name = it)) }
+                        Gap(12)
+                        SecretField("Value",variable.value,"variable$index",
+                            if (check && !variable.value.validSecret()) "Enter 1–16,384 UTF-8 bytes." else null,true) {
+                            update(variable.copy(value = it))
+                        }
+                    }
+                    Gap(10)
+                    if (draft.variables.size < 50) TextButton(onClick = {
+                        session.hide()
+                        focus = draft.variables.size
+                        draft = draft.copy(variables = draft.variables + Variable())
+                    }) { Icon(Icons.Outlined.Add,null); Text("Add variable") }
+                } else {
+                    Field("Account label (optional)",draft.label.orEmpty(),
+                        issue = if (check && draft.label?.validText(60) == false) "Enter up to 60 characters or leave blank." else null) {
+                        draft = draft.copy(label = it.ifEmpty { null })
+                    }
+                    Gap(10)
+                    Field("Email or username",draft.identifier,
+                        issue = if (check && !draft.identifier.validText(320)) "Enter an email, username, phone number or ID up to 320 characters." else null) {
+                        draft = draft.copy(identifier = it)
+                    }
+                    Gap(16)
+                    SecretField("Password",draft.password,"password",
+                        if (check && !draft.password.validSecret()) "Enter 1–16,384 UTF-8 bytes." else null,true) {
+                        draft = draft.copy(password = it)
+                    }
+                }
+                Gap(24)
+                if (check && runCatching { draft.validate() }.isFailure) Problem("Check the highlighted fields above.")
+                Primary(if (existing == null) "Save" else "Save changes") {
                     session.hide()
-                    focus = draft.variables.size
-                    draft = draft.copy(variables = draft.variables + Variable())
-                }) { Icon(Icons.Outlined.Add,null); Text("Add variable") }
-            } else {
-                Field("Account label (optional)",draft.label.orEmpty(),
-                    issue = if (check && draft.label?.validText(60) == false) "Enter up to 60 characters or leave blank." else null) {
-                    draft = draft.copy(label = it.ifEmpty { null })
-                }
-                Gap(10)
-                Field("Email or username",draft.identifier,
-                    issue = if (check && !draft.identifier.validText(320)) "Enter an email, username, phone number or ID up to 320 characters." else null) {
-                    draft = draft.copy(identifier = it)
-                }
-                Gap(16)
-                SecretField("Password",draft.password,"password",
-                    if (check && !draft.password.validSecret()) "Enter 1–16,384 UTF-8 bytes." else null,true) {
-                    draft = draft.copy(password = it)
-                }
-            }
-            Gap(24)
-            if (check && runCatching { draft.validate() }.isFailure) Problem("Check the highlighted fields above.")
-            Primary(if (existing == null) "Save" else "Save changes") {
-                session.hide()
-                check = true
-                if (runCatching { draft.validate() }.isSuccess) {
-                    duplicate = records.firstOrNull { it.id != draft.id && draft.similar(it) }
-                    if (duplicate == null) save()
+                    check = true
+                    if (runCatching { draft.validate() }.isSuccess) {
+                        duplicate = records.firstOrNull { it.id != draft.id && draft.similar(it) }
+                        if (duplicate == null) save()
+                    }
                 }
             }
         }
     }
     if (discard) Confirm("Discard changes?","Your unsaved changes will be lost.","Discard changes","Keep editing",
-        { discard = false },danger = true,accept = back)
+        { discard = false },danger = true) { discard = false; back() }
     duplicate?.let { match ->
         Confirm("Similar item found",match.title + " / " + match.summary +
             " already exists. Saving another keeps both items.","Save another","Review existing",

@@ -83,38 +83,38 @@ import androidx.compose.foundation.selection.toggleable
     val activity = LocalActivity.current as MainActivity
     val times = listOf(30,120,300)
     var enrolling by remember { mutableStateOf(false) }
-    if (enrolling) {
-        var phrase by remember { mutableStateOf("") }
-        val cancel = { enrolling = false; session.hide(); session.error(null) }
-        BackHandler(onBack = cancel)
-        Page("Enable biometric unlock",cancel) {
-            Text("Confirm your vault passphrase first. Android will then ask for your biometric.")
-            Gap(18)
-            SecretField("Vault passphrase",phrase,"enroll") { phrase = it }
-            Gap(20)
-            Primary("Continue") { session.enableBiometrics(activity,phrase) { enrolling = false } }
-        }
-        return
-    }
-    Page("Security",back) {
-        Panel {
-            Option(Icons.Outlined.Key,"Change passphrase") { go("change") }
-            if (session.eligible || ui.bioEnabled) Toggle("Biometric unlock",ui.bioEnabled) {
-                if (it) enrolling = true else session.disableBio()
-            } else Box(Modifier.padding(16.dp)) { Note("Strong biometrics aren’t available on this device.") }
-        }
-        Heading("Lock after inactivity")
-        Panel {
-            Radios(listOf("30 seconds","2 minutes","5 minutes"),times.indexOf(a.seconds)) {
-                session.set(a.copy(seconds = times[it]))
+    Step(enrolling,back = !enrolling) {
+        if (enrolling) {
+            var phrase by remember { mutableStateOf("") }
+            val cancel = { enrolling = false; session.hide(); session.error(null) }
+            BackHandler(onBack = cancel)
+            Page("Enable biometric unlock",cancel) {
+                Text("Confirm your vault passphrase first. Android will then ask for your biometric.")
+                Gap(18)
+                SecretField("Vault passphrase",phrase,"enroll") { phrase = it }
+                Gap(20)
+                Primary("Continue") { session.enableBiometrics(activity,phrase) { enrolling = false } }
             }
+        } else Page("Security",back) {
+            Panel {
+                Option(Icons.Outlined.Key,"Change passphrase") { go("change") }
+                if (session.eligible || ui.bioEnabled) Toggle("Biometric unlock",ui.bioEnabled) {
+                    if (it) enrolling = true else session.disableBio()
+                } else Box(Modifier.padding(16.dp)) { Note("Strong biometrics aren’t available on this device.") }
+            }
+            Heading("Lock after inactivity")
+            Panel {
+                Radios(listOf("30 seconds","2 minutes","5 minutes"),times.indexOf(a.seconds)) {
+                    session.set(a.copy(seconds = times[it]))
+                }
+            }
+            Gap()
+            Note("Priva also locks when the screen turns off or you leave the app.")
+            Heading("Clipboard privacy")
+            Text(clipHelp)
+            Gap()
+            Note("Android clears copied text automatically. Priva can’t guarantee when or erase your keyboard history.")
         }
-        Gap()
-        Note("Priva also locks when the screen turns off or you leave the app.")
-        Heading("Clipboard privacy")
-        Text(clipHelp)
-        Gap()
-        Note("Android clears copied text automatically. Priva can’t guarantee when or erase your keyboard history.")
     }
 }
 @Composable fun AppearancePage(back: () -> Unit) {
@@ -160,7 +160,7 @@ import androidx.compose.foundation.selection.toggleable
     var selected by remember { mutableStateOf<String?>(null) }
     fun leave() { if (selected == null) back() else selected = null }
     BackHandler { leave() }
-    key(selected) {
+    Step(selected,back = selected == null) {
         Page("Licenses",::leave) {
             val file = selected
             if (file == null) {
