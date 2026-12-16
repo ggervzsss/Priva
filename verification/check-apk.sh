@@ -43,7 +43,38 @@ if grep -E 'androidx\.profileinstaller\.ProfileInstallReceiver|EmojiCompatInitia
     echo "Unexpected receiver or downloadable font provider in packaged manifest" >&2
     exit 1
 fi
-test "$(grep -c 'android:exported.*true' "$work/manifest")" = 1
+# Match each component and its own attributes. An exported approval activity or
+# a missing/swapped system bind permission must prevent signing.
+awk '
+    function emit() {
+        if (component != "") print component, name, exported, permission
+    }
+    /^      E: / { application = ($2 == "application") }
+    !application { next }
+    /^          E: / {
+        emit()
+        component = ""
+        if ($2 ~ /^(activity|activity-alias|receiver|service|provider)$/) component = $2
+        name = exported = permission = "-"
+    }
+    /^            A: / && component != "" {
+        split($0, value, "=")
+        split(value[2], words, " ")
+        gsub(/"/, "", words[1])
+        if ($2 ~ /android:name\(/) name = words[1]
+        if ($2 ~ /android:permission\(/) permission = words[1]
+        if ($2 ~ /android:exported\(/) exported = words[1]
+    }
+    END { emit() }
+' "$work/manifest" | LC_ALL=C sort > "$work/components"
+cat > "$work/expected-components" <<'COMPONENTS'
+activity app.priva.vault.MainActivity true -
+activity app.priva.vault.PasswordActivity false -
+provider androidx.startup.InitializationProvider false -
+service app.priva.vault.PrivaAutofill true android.permission.BIND_AUTOFILL_SERVICE
+service app.priva.vault.PrivaCredentials true android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE
+COMPONENTS
+diff -u "$work/expected-components" "$work/components"
 if grep -q 'application-debuggable' "$work/badging"; then exit 1; fi
 if (( $# == 3 )); then
     grep -F "versionCode='$2' versionName='$3'" "$work/badging" || {

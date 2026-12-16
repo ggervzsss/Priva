@@ -53,16 +53,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
-    private val session by viewModels<Session>()
-    private lateinit var cover: PrivacyCover
-    private var drawnReveal: String? = null
-    private var drawnGeneration = -1L
-    private val composition get() =
-        findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? ComposeView
-    private val screenOff = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) { conceal(); session.lock() }
-    }
+class MainActivity : SecureActivity() {
+    @Composable override fun Screen() = Root()
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (session.picking) {
             val uri = if (result.resultCode == RESULT_OK) Picker.selected(result.data) else null
@@ -74,6 +66,19 @@ class MainActivity : ComponentActivity() {
         session.lock()
         try { picker.launch(Picker.request()) }
         catch (_: Exception) { session.selected(null,true) }
+    }
+}
+
+abstract class SecureActivity : ComponentActivity() {
+    @Composable protected abstract fun Screen()
+    protected val session by viewModels<Session>()
+    private lateinit var cover: PrivacyCover
+    private var drawnReveal: String? = null
+    private var drawnGeneration = -1L
+    private val composition get() =
+        findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? ComposeView
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { conceal(); session.lock() }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -105,7 +110,7 @@ class MainActivity : ComponentActivity() {
                 }
                 CompositionLocalProvider(LocalSession provides session, LocalUi provides s) {
                     Surface(Modifier.fillMaxSize(),color = colors.background,contentColor = colors.onBackground) {
-                        key(s.generation) { Root() }
+                        key(s.generation) { Screen() }
                     }
                 }
             }
@@ -180,7 +185,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun ScreenFrame(blocked: Boolean = false, content: @Composable () -> Unit) {
+@Composable internal fun ScreenFrame(blocked: Boolean = false, content: @Composable () -> Unit) {
     val s = ui
     val session = vm
     val shield = if (blocked) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
@@ -384,6 +389,7 @@ class MainActivity : ComponentActivity() {
                         Editor(item,item.dev,::back,::open,::ask)
                     }
                     composable("settings") { Settings(::back,::go) }
+                    composable("autofill") { PasswordSettings(::back) }
                     composable("security") { Security(::back,::go) }
                     composable("change") { ChangePass(::back) }
                     composable("appearance") { AppearancePage(::back) }

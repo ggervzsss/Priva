@@ -44,6 +44,10 @@ import androidx.compose.foundation.selection.toggleable
         }
         Gap()
         Panel {
+            Option(Icons.Outlined.Key,"Autofill & passwords","Use Priva in apps and on websites") { go("autofill") }
+        }
+        Gap()
+        Panel {
             Option(Icons.Outlined.Backup,"Backup & restore","Export or import an encrypted file") { go("backup") }
         }
         Gap()

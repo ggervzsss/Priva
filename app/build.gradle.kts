@@ -12,8 +12,8 @@ android {
         applicationId = "app.priva.vault"
         minSdk = 33
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.2.0"
+        versionCode = 11
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.material)
     implementation(libs.icons)
     implementation(libs.activity)
+    implementation(libs.credentials)
     // Manifest merge rules reference these classes directly. Keep them visible to release lint.
     implementation(libs.startup)
     implementation(libs.profileinstaller)

@@ -93,7 +93,7 @@ private val environments = listOf("Development","Test","Staging","Production")
     var picker by remember { mutableStateOf(first.serviceId.isEmpty()) }
     var choosingProvider by remember { mutableStateOf(false) }
     var pendingIdentity by remember { mutableStateOf<Record?>(null) }
-    var details by remember { mutableStateOf(first.website != null || first.notes != null) }
+    var details by remember { mutableStateOf(first.website != null || first.notes != null || first.appPin != null) }
     var custom by remember { mutableStateOf(first.environment.isNotEmpty() && first.environment !in environments) }
     var check by remember { mutableStateOf(false) }
     var focus by remember { mutableIntStateOf(-1) }
@@ -105,8 +105,8 @@ private val environments = listOf("Development","Test","Staging","Production")
     // Preserve typed fields across method switches, but never persist a hidden password or link.
     val candidate = when (draft.signIn) {
         SignIn.Password -> draft.copy(providerId = null)
-        SignIn.Identity -> draft.copy(password = "",providerId = null)
-        SignIn.Provider -> draft.copy(password = "")
+        SignIn.Identity -> draft.copy(password = "",providerId = null,appPin = null)
+        SignIn.Provider -> draft.copy(password = "",appPin = null)
     }
     val scroll = rememberScrollState()
     val nameErrors = draft.variables.map { variable ->
@@ -249,11 +249,20 @@ private val environments = listOf("Development","Test","Staging","Production")
                             issue = if (check && draft.website?.validText(512) == false) "Use up to 512 characters." else null) {
                             draft = draft.copy(website = it.ifEmpty { null })
                         }
+                        if (draft.signIn == SignIn.Password) {
+                            val origin = httpsOrigin(draft.website)
+                            Gap(6)
+                            Note(if (origin != null) "Autofill on $origin" else "For web autofill, enter the exact HTTPS sign-in URL.")
+                        }
                         Gap(10)
                         Field("Notes (optional)",draft.notes.orEmpty(),single = false,
                             issue = if (check && draft.notes?.validText(2000) == false) "Use up to 2,000 characters." else null) {
                             draft = draft.copy(notes = it.ifEmpty { null })
                         }
+                    }
+                    if (draft.signIn == SignIn.Password) {
+                        Gap()
+                        AppBinding(draft.appPin) { draft = draft.copy(appPin = it) }
                     }
                 }
                 Gap(24)

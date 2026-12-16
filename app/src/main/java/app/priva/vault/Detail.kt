@@ -137,6 +137,19 @@ import kotlinx.coroutines.delay
                         item.signIn == SignIn.Identity || item.serviceId == "custom")) item {
                     Alternative(if (linked.isEmpty()) "Link a service" else "Link another service",link)
                 }
+                item.appPin?.let { pin -> item {
+                    Panel { Column(Modifier.padding(16.dp)) {
+                        Note("Autofill app")
+                        Text(pin.substringBefore('/'),style = type.titleMedium)
+                        val context = LocalContext.current
+                        val valid by produceState<Boolean?>(null,pin) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                context.installedPin(pin.substringBefore('/')) == pin
+                            }
+                        }
+                        if (valid == false) Problem("App missing or signature changed. Autofill is blocked.")
+                    } }
+                } }
                 item.website?.let { site -> item { Panel { ValueLine("Website",site,"Copy website for $account",null,::copy) } } }
                 item.notes?.let { notes -> item {
                     Panel {

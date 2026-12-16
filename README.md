@@ -1,8 +1,10 @@
-# Priva 1.2.0
+# Priva 1.3.0
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
 
-Version 1.2.0 (10) adds [Smart Account Groups](verification/smart-groups/README.md). All and Accounts automatically group two or more accounts for the same service. Search results and favorites still open individual records. Switch to **Settings → Appearance → Show individual accounts** to return to a flat list.
+Version 1.3.0 (11) adds [Android Autofill and Credential Manager](verification/autofill/README.md) for passwords. Open **Settings → Autofill & passwords** to configure Android. Link an installed app or add the exact HTTPS login website to a password entry. Every fill requires a fresh unlock and account selection. App links require Priva 1.3.0 or later to restore.
+
+Version 1.2.0 (10) added [Smart Account Groups](verification/smart-groups/README.md). All and Accounts automatically group two or more accounts for the same service. Search results and favorites still open individual records. Switch to **Settings → Appearance → Show individual accounts** to return to a flat list.
 
 Version 1.1.0 (9) added [Linked Accounts](verification/linked-accounts/README.md). Choose **Provider** when adding or editing an account to record the exact identity you use for sign-in. Open that identity to see its services. Priva reads previous vaults and backups. Files with linked accounts, identities without passwords, websites or notes require 1.1.0 or later.
 

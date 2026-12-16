@@ -28,7 +28,7 @@ class LinkedAccountTest {
                 Payload.open(Json.encode(data + ("schemaVersion" to 1)),date != null)
             }
             assertThrows(NewerFormat::class.java) {
-                Payload.open(Json.encode(data + ("schemaVersion" to 3)),date != null)
+                Payload.open(Json.encode(data + ("schemaVersion" to 4)),date != null)
             }
         }
     }

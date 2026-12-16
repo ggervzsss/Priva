@@ -81,6 +81,34 @@ class WindowPrivacyTest {
         }
     }
 
+    @Test fun autofillSetup() {
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        val login = samples().first()
+        action { save(login,false) {} }
+        action { dismiss(); clearFeedback() }
+        icon("Settings")
+        tap("Autofill & passwords")
+        rule.onNodeWithText("Credential Manager").assertIsDisplayed()
+        render("provider")
+        icon("Back")
+        icon("Back")
+        tap("Personal")
+        icon("Edit")
+        tap("Link app for autofill")
+        field("Find app or package","app.priva.testlogin")
+        rule.waitUntil(10000) { rule.onAllNodesWithText("app.priva.testlogin").fetchSemanticsNodes().size >= 2 }
+        tap("Priva test login")
+        tap("Save changes")
+        val selected = requireNotNull(context.installedPin("app.priva.testlogin"))
+        assertEquals(selected,session.now.vault!!.records.single().appPin)
+        icon("Edit")
+        tap("Unlink app")
+        tap("Save changes")
+        assertNull(session.now.vault!!.records.single().appPin)
+    }
+
     @Test fun smartGroups() {
         check(!session.now.exists)
         action { set(Appearance("Light")) }

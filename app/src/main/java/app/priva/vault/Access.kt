@@ -120,7 +120,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
 @Composable fun Verify(action: String, after: (() -> Unit)? = null) {
     val session = vm
     var phrase by remember { mutableStateOf("") }
-    val activity = LocalActivity.current as MainActivity
+    val activity = requireNotNull(LocalActivity.current)
     var wait by remember { mutableLongStateOf(session.remaining()) }
     LaunchedEffect(ui.busy) {
         do {

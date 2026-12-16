@@ -65,7 +65,8 @@ data class Record(
     val signIn: SignIn = SignIn.Password,
     val providerId: String? = null,
     val website: String? = null,
-    val notes: String? = null
+    val notes: String? = null,
+    val appPin: String? = null
 ) {
     override fun toString() = "Record(redacted)"
     val dev get() = type == "developer"
@@ -83,6 +84,7 @@ data class Record(
     @Volatile private var checkedFields = false
     fun validate() {
         if (!checkedFields) {
+            if (appPin != null) require(!dev && signIn == SignIn.Password && validPin(appPin) && appPin.substringBefore('/') != CHROME)
             require(idPattern.matches(id) && (type == "account" || type == "developer"))
             require(serviceId.validText(128) && serviceName.validText(80) && title.validText(100))
             timestamp(createdAt)
@@ -114,7 +116,7 @@ data class Record(
         else providerId == other.providerId && identifier.trim().equals(other.identifier.trim(),true)
 
     fun equivalent(other: Record) = copy(createdAt = other.createdAt, updatedAt = other.updatedAt) == other
-    fun index() = listOf(service.search, serviceName, title, label.orEmpty(), identifier, environment)
+    fun index() = listOf(service.search, serviceName, title, label.orEmpty(), identifier, environment, httpsOrigin(website).orEmpty(), appPin?.substringBefore('/').orEmpty())
         .plus(variables.map { it.name }).joinToString("\n").lowercase()
 }
 

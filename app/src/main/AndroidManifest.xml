@@ -1,11 +1,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- StrongBiometrics uses the platform BiometricPrompt on every supported API. -->
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove"/>
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <package android:name="com.android.chrome"/>
         <provider android:authorities="com.android.externalstorage.documents"/>
         <provider android:authorities="com.android.providers.downloads.documents"/>
     </queries>
-    <application android:allowBackup="false" android:dataExtractionRules="@xml/exclusions"
+    <!-- Provider only. No Credential Manager client or Play services fallback on API 33. -->
+    <application tools:ignore="CredentialDependency" android:allowBackup="false" android:dataExtractionRules="@xml/exclusions"
         android:fullBackupContent="false" android:usesCleartextTraffic="false"
         android:icon="@drawable/priva" android:label="Priva" android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
@@ -14,6 +22,18 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".PasswordActivity" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="" android:windowSoftInputMode="adjustResize"/>
+        <service android:name=".PrivaAutofill" android:exported="true"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter><action android:name="android.service.autofill.AutofillService"/></intent-filter>
+            <meta-data android:name="android.autofill" android:resource="@xml/autofill"/>
+        </service>
+        <service android:name=".PrivaCredentials" android:exported="true" android:enabled="@bool/credentials_enabled"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE" tools:targetApi="34">
+            <intent-filter><action android:name="android.service.credentials.CredentialProviderService"/></intent-filter>
+            <meta-data android:name="android.credentials.provider" android:resource="@xml/provider"/>
+        </service>
         <!-- Use the device's emoji glyphs. The default initializer can delegate a font download. -->
         <provider android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

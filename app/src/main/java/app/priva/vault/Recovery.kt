@@ -53,7 +53,10 @@ import java.time.format.DateTimeFormatter
         }
         Gap()
         Note("Existing backups keep their original passphrases when you change the vault passphrase.")
-        if (v.records.any { it.needsV2 }) {
+        if (v.records.any { it.appPin != null }) {
+            Gap()
+            Note("App links require Priva 1.3.0 or newer to restore.")
+        } else if (v.records.any { it.needsV2 }) {
             Gap()
             Note("This backup requires Priva 1.1.0 or newer to restore.")
         }
