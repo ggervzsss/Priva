@@ -14,7 +14,8 @@ import java.security.MessageDigest
 
 data class Appearance(
     val theme: String = "System", val dynamic: Boolean = false,
-    val solid: Boolean = false, val reduced: Boolean = false, val seconds: Int = 120
+    val solid: Boolean = false, val reduced: Boolean = false, val seconds: Int = 120,
+    val groupAccounts: Boolean = true
 )
 data class Ui(
     val exists: Boolean,
@@ -43,7 +44,8 @@ class Session(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("preferences",0)
     private val state = MutableStateFlow(Ui(repo.exists(),Appearance(
         prefs.getString("theme","System")!!, prefs.getBoolean("dynamic",false),
-        prefs.getBoolean("solid",false), prefs.getBoolean("reduced",false), prefs.getInt("seconds",120)
+        prefs.getBoolean("solid",false), prefs.getBoolean("reduced",false), prefs.getInt("seconds",120),
+        prefs.getBoolean("groupAccounts",true)
     ),bioEnabled = bio.enabled))
     val ui = state.asStateFlow()
     val now get() = state.value
@@ -77,7 +79,8 @@ class Session(app: Application) : AndroidViewModel(app) {
     }
     fun set(a: Appearance) {
         prefs.edit().putString("theme",a.theme).putBoolean("dynamic",a.dynamic)
-            .putBoolean("solid",a.solid).putBoolean("reduced",a.reduced).putInt("seconds",a.seconds).apply()
+            .putBoolean("solid",a.solid).putBoolean("reduced",a.reduced).putInt("seconds",a.seconds)
+            .putBoolean("groupAccounts",a.groupAccounts).apply()
         state.value = now.copy(appearance = a)
     }
     fun lock() {

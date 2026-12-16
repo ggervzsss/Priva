@@ -76,11 +76,21 @@ import androidx.compose.foundation.selection.selectable
 }
 
 private val environments = listOf("Development","Test","Staging","Production")
-@Composable internal fun Editor(existing: Record?,dev: Boolean,back: () -> Unit,open: (String) -> Unit, ask: (ConfirmationDialog) -> Unit, initialProvider: Record? = null) {
-    val first = remember { existing ?: if (dev) Record(type = "developer",variables = listOf(Variable())) else if (initialProvider != null)
-        Record(signIn = SignIn.Provider,providerId = initialProvider.id) else Record() }
+@Composable internal fun Editor(
+    existing: Record?, dev: Boolean, back: () -> Unit, open: (String) -> Unit,
+    ask: (ConfirmationDialog) -> Unit, initialProvider: Record? = null, initialService: Service? = null
+) {
+    val first = remember {
+        when {
+            existing != null -> existing
+            dev -> Record(type = "developer",variables = listOf(Variable()))
+            initialService != null -> Record(serviceId = initialService.id,serviceName = initialService.name,title = initialService.name)
+            initialProvider != null -> Record(signIn = SignIn.Provider,providerId = initialProvider.id)
+            else -> Record()
+        }
+    }
     var draft by remember { mutableStateOf(first) }
-    var picker by remember { mutableStateOf(existing == null) }
+    var picker by remember { mutableStateOf(first.serviceId.isEmpty()) }
     var choosingProvider by remember { mutableStateOf(false) }
     var pendingIdentity by remember { mutableStateOf<Record?>(null) }
     var details by remember { mutableStateOf(first.website != null || first.notes != null) }

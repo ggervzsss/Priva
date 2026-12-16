@@ -1,8 +1,10 @@
-# Priva 1.1.0
+# Priva 1.2.0
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
 
-Version 1.1.0 (9) adds [Linked Accounts](verification/linked-accounts/README.md). Choose **Provider** when adding or editing an account to record the exact identity you use for sign-in. Open that identity to see its services. Priva reads previous vaults and backups. Files with linked accounts, identities without passwords, websites or notes require 1.1.0 or later.
+Version 1.2.0 (10) adds [Smart Account Groups](verification/smart-groups/README.md). All and Accounts automatically group two or more accounts for the same service. Search results and favorites still open individual records. Switch to **Settings → Appearance → Show individual accounts** to return to a flat list.
+
+Version 1.1.0 (9) added [Linked Accounts](verification/linked-accounts/README.md). Choose **Provider** when adding or editing an account to record the exact identity you use for sign-in. Open that identity to see its services. Priva reads previous vaults and backups. Files with linked accounts, identities without passwords, websites or notes require 1.1.0 or later.
 
 Version 1.0.4 (8) fixed [confirmation dialog flicker](verification/dialogs/README.md). Version 1.0.3 (7) fixed the Add sheet flash and introduced [navigation motion and action feedback](verification/motion/README.md). Version 1.0.2 (6) extended the [home screen](verification/home/README.md) appearance to the rest of the app. [Window tests and sample views](verification/interior/README.md) cover the new dialog and privacy behavior. This is a personal build. Independent human cryptographic review is deferred. No public rollout has taken place. Use synthetic data for verification. See [1.0.0 results](verification/stable/RESULTS.md), [signing and recovery](verification/stable/SIGNING.md), [RC1](verification/rc1/README.md), [Beta](verification/beta/README.md) and the [preview report](verification/RESULTS.md).
 

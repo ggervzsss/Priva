@@ -74,7 +74,8 @@ class HomeTest {
         render("dark")
         rule.runOnIdle { mode.value = Appearance("Light",solid = true,reduced = true); scale.floatValue = 1.5f }
         render("large")
-        rule.onNodeWithText("Staging").performScrollTo().assertIsDisplayed()
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+        rule.onNodeWithText("Staging").assertIsDisplayed()
         add.assertIsDisplayed()
         rule.runOnIdle { scale.floatValue = 2f; mode.value = Appearance("Dark",dynamic = true) }
         add.assertIsDisplayed()
@@ -95,8 +96,11 @@ class HomeTest {
         rule.onNodeWithContentDescription("Edit").assertIsDisplayed()
         rule.onNodeWithContentDescription("Back").performClick()
         rule.runOnIdle { data.value = Vault(entries + List(25) { Record(title = "Test $it",serviceId = "google") }) }
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("26 accounts"))
+        rule.onNodeWithContentDescription("26 accounts").assertIsDisplayed().performClick()
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Test 9"))
         rule.onNodeWithText("Test 9").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(dockY,search.getUnclippedBoundsInRoot().top)
         add.performClick()
         rule.onNodeWithText("Account").assertIsDisplayed().performClick()
@@ -108,5 +112,24 @@ class HomeTest {
             rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(service.name))
             rule.onNodeWithText(service.name).assertIsDisplayed()
         }
+        rule.onNodeWithContentDescription("Back").performClick()
+        val custom = "City Library / Member portal"
+        val memberships = List(2) { index ->
+            Record(title = custom,serviceName = custom,serviceId = "custom",label = "Library member ${index+1}",
+                identifier = "reader.$index@fictional-library.example",password = "synthetic")
+        }
+        rule.runOnIdle {
+            mode.value = Appearance("Light",solid = true,reduced = true)
+            scale.floatValue = 2f
+            data.value = Vault(memberships)
+        }
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("2 accounts"))
+        rule.onNodeWithContentDescription("2 accounts").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Add account").assertIsDisplayed()
+        render("groupdouble")
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Library member 2"))
+        rule.onNodeWithText("Library member 2").assertIsDisplayed()
+        rule.onNodeWithText("Add account").performClick()
+        rule.onNode(hasText("Title") and hasSetTextAction()).assertTextContains(custom)
     }
 }

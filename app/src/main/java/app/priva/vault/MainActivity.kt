@@ -43,6 +43,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.updateTransition
 import androidx.navigation.NavController
@@ -217,6 +218,9 @@ class MainActivity : ComponentActivity() {
             navigatorProvider.addNavigator(DialogNavigator())
         }
     }
+    val groups = remember(v.records) { AccountGroups(v.records) }
+    // Only a single group can sit between Home and details. Never persist its name.
+    var activeService by remember { mutableStateOf<Service?>(null) }
     val sheet = remember { MutableTransitionState(false) }
     val activity = LocalActivity.current as MainActivity
     val focus = LocalFocusManager.current
@@ -247,6 +251,7 @@ class MainActivity : ComponentActivity() {
     DisposableEffect(nav) {
         val listener = NavController.OnDestinationChangedListener { _,destination,args ->
             pending = null
+            if (destination.route == "home") activeService = null
             session.hide()
             session.detail = if (destination.route == "detail/{id}") args?.getString("id") else null
         }
@@ -261,11 +266,31 @@ class MainActivity : ComponentActivity() {
         session.error(null)
         nav.navigate(route) { launchSingleTop = true }
     }
-    fun back() { session.hide(); session.error(null); nav.popBackStack() }
+    // The save/delete callbacks run before recomposition sees the new vault.
+    fun currentGroup(): AccountGroup? {
+        val service = activeService ?: return null
+        val records = session.now.vault?.records ?: v.records
+        return (if (records === v.records) groups else AccountGroups(records)).find(service)
+    }
+    fun back() {
+        session.hide()
+        session.error(null)
+        if (nav.previousBackStackEntry?.destination?.route == "group" && currentGroup() == null)
+            nav.popBackStack("home",false)
+        else nav.popBackStack()
+    }
+    fun showGroup(service: Service) {
+        session.hide()
+        session.error(null)
+        activeService = service
+        nav.navigate("group") { popUpTo("home") }
+    }
     fun open(id: String) {
         session.hide()
         session.error(null)
-        nav.navigate("detail/$id") { popUpTo("home"); launchSingleTop = true }
+        val returnToGroup = currentGroup()?.members?.any { it.id == id } == true
+        if (!returnToGroup) activeService = null
+        nav.navigate("detail/$id") { popUpTo(if (returnToGroup) "group" else "home"); launchSingleTop = true }
     }
     fun followLink(id: String) {
         session.hide()
@@ -285,7 +310,7 @@ class MainActivity : ComponentActivity() {
         } }.sortedBy { it.title.lowercase() }.partition { it.favorite }
     }
     @Composable fun ListPane(selected: String? = null) {
-        Home(v,results,query,{ query = it },filter,{ filter = it },selected,{
+        Home(v,groups,::showGroup,results,query,{ query = it },filter,{ filter = it },selected,{
             prepareModal()
             sheet.targetState = true
         },::go,::open)
@@ -294,64 +319,83 @@ class MainActivity : ComponentActivity() {
     val current by nav.currentBackStackEntryAsState()
     Box(Modifier.fillMaxSize()) {
         ScreenFrame(blocked = blocked) {
-            NavHost(nav,startDestination = "home",enterTransition = { motion.enter() },
-                exitTransition = { motion.exit() },popEnterTransition = { motion.enter(back = true) },
-                popExitTransition = { motion.exit(back = true) }) {
-                composable("home") {
-                    if (wide && v.records.isEmpty()) {
-                        Box(Modifier.fillMaxSize(),contentAlignment = Alignment.TopCenter) {
-                            Box(Modifier.widthIn(max = 580.dp)) { ListPane() }
-                        }
-                    } else if (wide) Row {
-                        Box(Modifier.weight(1f)) { ListPane() }
-                        VerticalDivider()
-                        Box(Modifier.weight(1.1f).fillMaxHeight(),contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Mark(60.dp); Gap()
-                                if (results.first.isEmpty() && results.second.isEmpty()) {
-                                    Text("No item selected", style = type.headlineSmall)
-                                    Note("Change your search or clear the filters.")
-                                } else {
-                                    Text("Select an item", style = type.headlineSmall)
-                                    Note("Your details will appear here.")
+            SharedTransitionLayout {
+                val shared = this
+                NavHost(nav,startDestination = "home",enterTransition = { motion.enter() },
+                    exitTransition = { motion.exit() },popEnterTransition = { motion.enter(back = true) },
+                    popExitTransition = { motion.exit(back = true) }) {
+                    composable("home") { entry ->
+                        CompositionLocalProvider(LocalGroupMotion provides remember(entry) { GroupMotion(shared,this) }) {
+                            if (wide && v.records.isEmpty()) {
+                                Box(Modifier.fillMaxSize(),contentAlignment = Alignment.TopCenter) {
+                                    Box(Modifier.widthIn(max = 580.dp)) { ListPane() }
                                 }
-                            }
+                            } else if (wide) Row {
+                                Box(Modifier.weight(1f)) { ListPane() }
+                                VerticalDivider()
+                                Box(Modifier.weight(1.1f).fillMaxHeight(),contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Mark(60.dp); Gap()
+                                        if (results.first.isEmpty() && results.second.isEmpty()) {
+                                            Text("No item selected", style = type.headlineSmall)
+                                            Note("Change your search or clear the filters.")
+                                        } else {
+                                            Text("Select an item", style = type.headlineSmall)
+                                            Note("Your details will appear here.")
+                                        }
+                                    }
+                                }
+                            } else ListPane()
                         }
-                    } else ListPane()
-                }
-                composable("detail/{id}") { entry ->
-                    val item = v.records.find { it.id == entry.arguments?.getString("id") }
-                        ?: return@composable
-                    Row {
-                        if (wide) {
-                            Box(Modifier.weight(1f)) { ListPane(item.id) }
-                            VerticalDivider()
-                        }
-                        Box(Modifier.weight(1.1f)) { Detail(item,::back,{ go("edit/" + item.id) },{ go("backup") },::ask,
-                            ::followLink) { go("link/" + item.id) } }
                     }
+                    composable("group") { entry ->
+                        val service = remember(entry) { activeService }
+                        val group = service?.let(groups::find)
+                        if (group == null) {
+                            // Removing or moving the penultimate member dissolves the group.
+                            LaunchedEffect(entry) { if (nav.currentBackStackEntry == entry) back() }
+                        } else CompositionLocalProvider(LocalGroupMotion provides remember(entry) { GroupMotion(shared,this) }) {
+                            GroupPage(group,groups,::back,{ go("addMember") },::open)
+                        }
+                    }
+                    composable("addMember") { entry ->
+                        val service = remember(entry) { activeService } ?: return@composable
+                        Editor(null,false,::back,::open,::ask,initialService = service)
+                    }
+                    composable("detail/{id}") { entry ->
+                        val item = v.records.find { it.id == entry.arguments?.getString("id") }
+                            ?: return@composable
+                        Row {
+                            if (wide) {
+                                Box(Modifier.weight(1f)) { ListPane(item.id) }
+                                VerticalDivider()
+                            }
+                            Box(Modifier.weight(1.1f)) { Detail(item,::back,{ go("edit/" + item.id) },{ go("backup") },::ask,
+                                ::followLink) { go("link/" + item.id) } }
+                        }
+                    }
+                    composable("new/{type}") { Editor(null,it.arguments?.getString("type") == "developer",::back,::open,::ask) }
+                    composable("link/{id}") { entry ->
+                        val provider = v.records.find { it.id == entry.arguments?.getString("id") && it.canProvide } ?: return@composable
+                        Editor(null,false,::back,::open,::ask,provider)
+                    }
+                    composable("edit/{id}") { entry ->
+                        val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
+                        Editor(item,item.dev,::back,::open,::ask)
+                    }
+                    composable("settings") { Settings(::back,::go) }
+                    composable("security") { Security(::back,::go) }
+                    composable("change") { ChangePass(::back) }
+                    composable("appearance") { AppearancePage(::back) }
+                    composable("backup") { BackupPage(v,::back,::go) }
+                    composable("export") { Export(::back) }
+                    composable("help") { Help(::back,::go) }
+                    composable("licenses") { Licenses(::back) }
                 }
-                composable("new/{type}") { Editor(null,it.arguments?.getString("type") == "developer",::back,::open,::ask) }
-                composable("link/{id}") { entry ->
-                    val provider = v.records.find { it.id == entry.arguments?.getString("id") && it.canProvide } ?: return@composable
-                    Editor(null,false,::back,::open,::ask,provider)
-                }
-                composable("edit/{id}") { entry ->
-                    val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
-                    Editor(item,item.dev,::back,::open,::ask)
-                }
-                composable("settings") { Settings(::back,::go) }
-                composable("security") { Security(::back,::go) }
-                composable("change") { ChangePass(::back) }
-                composable("appearance") { AppearancePage(::back) }
-                composable("backup") { BackupPage(v,::back,::go) }
-                composable("export") { Export(::back) }
-                composable("help") { Help(::back,::go) }
-                composable("licenses") { Licenses(::back) }
             }
         }
         if (!blocked) {
-            FeedbackHost(aboveDock = wide || current?.destination?.route == "home")
+            FeedbackHost(aboveDock = wide || current?.destination?.route in listOf("home","group"))
         }
         AddSheet(sheet,::go)
         ConfirmationHost(confirmation,dialog) { request,action ->

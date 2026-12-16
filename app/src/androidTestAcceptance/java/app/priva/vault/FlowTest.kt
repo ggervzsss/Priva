@@ -216,6 +216,7 @@ class FlowTest {
         ready()
         assertEquals(original.id,records.first().id)
         icon("Back")
+        icon("2 accounts")
         click("Work")
         click("Delete account")
         click("Delete")

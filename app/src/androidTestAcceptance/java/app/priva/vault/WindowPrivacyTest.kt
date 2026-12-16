@@ -81,6 +81,123 @@ class WindowPrivacyTest {
         }
     }
 
+    @Test fun smartGroups() {
+        check(!session.now.exists)
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        val personal = samples()[0].copy(identifier = "alex@example.test")
+        val work = samples()[1].copy(identifier = "team@example.test",favorite = true)
+        val school = personal.copy(id = java.util.UUID.randomUUID().toString(),label = "School",
+            identifier = "study@example.test",favorite = false)
+        fun linked(id: String, provider: Record, label: String) =
+            Record(serviceId = id,serviceName = Catalog.all.getValue(id).name,title = Catalog.all.getValue(id).name,
+                signIn = SignIn.Provider,providerId = provider.id,label = label)
+        val records = listOf(personal,work,school,linked("render",personal,"Sandbox"),linked("render",work,"Studio"),
+            linked("vercel",work,"Deployments"),samples()[2])
+        records.forEach { action { save(it,false) {} } }
+        action { dismiss(); clearFeedback() }
+        rule.onNodeWithText(work.identifier).assertDoesNotExist()
+        render("grouphome")
+        tap("Personal")
+        assertEquals(personal.id,session.detail)
+        icon("Back")
+        icon("Favorites")
+        rule.onNodeWithContentDescription("3 accounts").assertDoesNotExist()
+        tap("Work")
+        assertEquals(work.id,session.detail)
+        icon("Back")
+        tap("Accounts")
+        val trace = WindowTrace(rule)
+        trace.measure("Open service group") {
+            icon("3 accounts")
+            rule.onNodeWithText("2 linked services").assertIsDisplayed()
+        }
+        trace.assertContinuous()
+        render("groupmembers")
+        tap("Add Google account")
+        rule.onNodeWithText("New account").assertExists()
+        rule.onNodeWithText("Choose a service").assertDoesNotExist()
+        rule.onNode(hasText("Title") and hasSetTextAction()).assertTextContains("Google")
+        icon("Back")
+        tap("School")
+        icon("Edit")
+        field("Account label (optional)","University")
+        tap("Save changes")
+        icon("Back")
+        rule.onNodeWithText("University").assertExists()
+        icon("Back")
+        icon("2 accounts")
+        action { set(Appearance("Dark",reduced = true)); clearFeedback() }
+        render("grouplinked")
+        tap("Studio")
+        tap("View Google account")
+        assertEquals(work.id,session.detail)
+        icon("Back")
+        icon("Back")
+        tap("Add Render account")
+        tap("Provider")
+        tap("Choose a provider")
+        tap(school.identifier)
+        field("Account label (optional)","Project")
+        tap("Save")
+        val newItem = session.now.vault!!.records.last()
+        assertEquals("render",newItem.serviceId)
+        assertEquals(school.id,newItem.providerId)
+        icon("Back")
+        rule.onNodeWithText("3 accounts").assertExists()
+        tap("Project")
+        tap("Delete account")
+        tap("Delete")
+        rule.onNodeWithText("2 accounts").assertExists()
+        tap("Sandbox")
+        tap("Delete account")
+        tap("Delete")
+        rule.onNodeWithContentDescription("2 accounts").assertDoesNotExist()
+        tap("Render")
+        assertEquals(records[4].id,session.detail)
+        icon("Back")
+        rule.onNodeWithText("Search vault").performTextInput(work.identifier)
+        rule.onNode(hasSetTextAction()).performImeAction()
+        rule.onNodeWithContentDescription("3 accounts").assertDoesNotExist()
+        rule.onNodeWithText("Linked services").assertExists()
+        tap("Work")
+        assertEquals(work.id,session.detail)
+        icon("Back")
+        icon("Clear search")
+        icon("Settings")
+        tap("Appearance")
+        tap("Show individual accounts")
+        assertFalse(session.now.appearance.groupAccounts)
+        icon("Back")
+        icon("Back")
+        tap("University")
+        assertEquals(school.id,session.detail)
+        icon("Back")
+        icon("Lock now")
+        assertNull(session.now.vault)
+    }
+
+    @Test fun groupsRestart() {
+        check(session.now.exists)
+        assertFalse(session.now.appearance.groupAccounts)
+        action { unlock(TEST_KEY) }
+        val saved = session.now.vault!!
+        rule.onNodeWithContentDescription("3 accounts").assertDoesNotExist()
+        icon("Settings")
+        tap("Appearance")
+        tap("Group by service")
+        icon("Back")
+        icon("Back")
+        icon("3 accounts")
+        rule.onNodeWithText("University").assertExists()
+        assertEquals(saved,session.now.vault)
+        icon("Lock now")
+        rule.onNodeWithText("University").assertDoesNotExist()
+        action { unlock(TEST_KEY) }
+        rule.onNodeWithText("Search vault").assertIsDisplayed()
+    }
+
     @Test fun linkedAccounts() {
         check(!session.now.exists)
         action { set(Appearance("Light")) }

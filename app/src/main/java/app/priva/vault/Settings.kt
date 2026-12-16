@@ -48,7 +48,7 @@ import androidx.compose.foundation.selection.toggleable
         }
         Gap()
         Panel {
-            Option(Icons.Outlined.Palette,"Appearance","Color, surfaces and motion") { go("appearance") }
+            Option(Icons.Outlined.Palette,"Appearance","Theme, account groups and motion") { go("appearance") }
         }
         Gap()
         Panel {
@@ -127,6 +127,14 @@ import androidx.compose.foundation.selection.toggleable
             Radios(modes,modes.indexOf(a.theme)) { session.set(a.copy(theme = modes[it])) }
             Toggle("Use device colors",a.dynamic) { session.set(a.copy(dynamic = it)) }
         }
+        Heading("Account organization")
+        Panel {
+            Radios(listOf("Group by service","Show individual accounts"),if (a.groupAccounts) 0 else 1) {
+                session.set(a.copy(groupAccounts = it == 0))
+            }
+        }
+        Gap()
+        Note("Two or more accounts for a service form a group. Search and favorites always open individual accounts.")
         Heading("Display")
         Panel {
             Toggle("Solid surfaces",a.solid) { session.set(a.copy(solid = it)) }
