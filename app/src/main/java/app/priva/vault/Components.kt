@@ -89,8 +89,11 @@ val dark @Composable get() = colors.background.luminance() < .4
 }
 @Composable fun Note(text: String) = Text(text,style = type.bodyMedium,color = colors.onSurfaceVariant)
 @Composable fun Problem(s: String?) {
-    if (s != null) Text(s,Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        color = colors.error,style = type.bodyMedium)
+    if (s == null) return
+    // The tinted glass under field errors is darker than a white input surface.
+    val ink = if (dark) colors.error else androidx.compose.ui.graphics.lerp(colors.error,colors.onSurface,.22f)
+    Text(s,Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        color = ink,style = type.bodyMedium)
 }
 @Composable internal fun actionShapes() = ButtonDefaults.shapes(
     RoundedCornerShape(24.dp),if (ui.appearance.reduced) RoundedCornerShape(24.dp) else round
@@ -206,7 +209,10 @@ private class PrivateInput(context: android.content.Context) : EditText(context)
         when { issue != null -> colors.error; focused -> colors.primary; else -> colors.outline },round).padding(start = 16.dp,end = 4.dp,top = 8.dp,bottom = 4.dp)) {
         Text(label,style = type.labelMedium,color = if (focused) colors.primary else colors.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AndroidView(factory = { ctx ->
+            // Remove the native editor entirely during the locked handoff.
+            // The draft stays in the form and returns masked on cancellation.
+            if (ui.unlockPrompt) Spacer(Modifier.weight(1f).height(48.dp))
+            else AndroidView(factory = { ctx ->
                 PrivateInput(ctx).apply {
                     isSingleLine = !multi
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or

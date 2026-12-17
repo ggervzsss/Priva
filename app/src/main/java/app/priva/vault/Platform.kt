@@ -29,11 +29,25 @@ class AndroidCopies(private val context: Context) : Copies {
     }
 }
 
+sealed interface BiometricResult {
+    class Success(val bytes: ByteArray) : BiometricResult
+    data object Cancelled : BiometricResult
+    data object LockedOut : BiometricResult
+    data object Unavailable : BiometricResult
+}
+
+internal fun biometricError(code: Int) = when (code) {
+    BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED -> BiometricResult.Cancelled
+    BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT,
+    BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT -> BiometricResult.LockedOut
+    else -> BiometricResult.Unavailable
+}
+
 interface Biometrics {
     val available: Boolean
     val enabled: Boolean
     fun disable()
-    fun prompt(activity: Activity, keyToWrap: ByteArray?, result: (ByteArray?) -> Unit): CancellationSignal
+    fun prompt(activity: Activity, keyToWrap: ByteArray?, result: (BiometricResult) -> Unit): CancellationSignal
 }
 class StrongBiometrics(private val context: Context) : Biometrics {
     private val alias = "priva.biometric.v1"
@@ -63,7 +77,7 @@ class StrongBiometrics(private val context: Context) : Biometrics {
         return KeyGenerator.getInstance(KEY_ALGORITHM_AES,"AndroidKeyStore").run { init(spec); generateKey() }
     }
 
-    override fun prompt(activity: Activity, keyToWrap: ByteArray?, result: (ByteArray?) -> Unit): CancellationSignal {
+    override fun prompt(activity: Activity, keyToWrap: ByteArray?, result: (BiometricResult) -> Unit): CancellationSignal {
         val cancel = CancellationSignal()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         val encrypted = if (keyToWrap == null) {
@@ -90,18 +104,20 @@ class StrongBiometrics(private val context: Context) : Biometrics {
             }
         }
         var finished = false
-        fun complete(value: ByteArray?) {
-            if (cancel.isCanceled || finished) { value?.fill(0); return }
+        fun complete(value: BiometricResult) {
+            if (cancel.isCanceled || finished) { (value as? BiometricResult.Success)?.bytes?.fill(0); return }
             finished = true
             result(value)
         }
         val prompt = BiometricPrompt.Builder(activity)
             .setTitle(if (encrypted == null) "Enable biometric unlock" else "Verify it’s you")
             .setAllowedAuthenticators(strength)
-            .setNegativeButton("Use passphrase",activity.mainExecutor) { _,_ -> complete(null) }.build()
+            .setNegativeButton(if (encrypted == null) "Cancel" else "Use passphrase",activity.mainExecutor) { _,_ ->
+                complete(BiometricResult.Cancelled)
+            }.build()
         prompt.authenticate(BiometricPrompt.CryptoObject(cipher),cancel,activity.mainExecutor,
             object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = complete(null)
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = complete(biometricError(errorCode))
                 override fun onAuthenticationSucceeded(auth: BiometricPrompt.AuthenticationResult) {
                     if (cancel.isCanceled || finished) return
                     complete(runCatching {
@@ -119,7 +135,7 @@ class StrongBiometrics(private val context: Context) : Biometrics {
                         }
                     }.onFailure {
                         if (it is KeyPermanentlyInvalidatedException || it is AEADBadTagException) retireInvalid()
-                    }.getOrNull())
+                    }.getOrNull()?.let { BiometricResult.Success(it) } ?: BiometricResult.Unavailable)
                 }
             })
         return cancel

@@ -99,7 +99,10 @@ import androidx.compose.foundation.selection.toggleable
             Page("Enable biometric unlock",cancel) {
                 Text("Confirm your vault passphrase first. Android will then ask for your biometric.")
                 Gap(18)
-                SecretField("Vault passphrase",phrase,"enroll") { phrase = it }
+                SecretField("Vault passphrase",phrase,"enroll",ui.issue(ErrorTarget.Passphrase)) {
+                    phrase = it
+                    if (session.now.errorTarget == ErrorTarget.Passphrase) session.error(null)
+                }
                 Gap(20)
                 Primary("Continue") { session.enableBiometrics(activity,phrase) { enrolling = false } }
             }

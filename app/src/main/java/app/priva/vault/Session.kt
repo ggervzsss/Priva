@@ -23,6 +23,10 @@ enum class Operation(val label: String) {
     Save("Saving changes…"), Delete("Deleting item…"), Merge("Importing backup…"),
     Export("Saving and verifying backup…")
 }
+internal const val biometricFallback = "Biometrics are unavailable. Use your vault passphrase."
+
+enum class ErrorTarget { Page, Passphrase, Biometrics, BiometricReset }
+
 data class Ui(
     val exists: Boolean,
     val appearance: Appearance,
@@ -30,6 +34,7 @@ data class Ui(
     val generation: Long = 0,
     val operation: Operation? = null,
     val error: String? = null,
+    val errorTarget: ErrorTarget = ErrorTarget.Page,
     val notice: String? = null,
     val feedback: Feedback? = null,
     val reveal: String? = null,
@@ -43,6 +48,9 @@ data class Ui(
     val bioEnabled: Boolean = false
 ) {
     val busy get() = operation != null
+    val unlockPrompt get() = operation == Operation.Prompt && exists && vault == null &&
+        bioEnabled && incoming == null && notice == null && reveal == null
+    fun issue(target: ErrorTarget) = error?.takeIf { errorTarget == target }
 }
 
 class Session internal constructor(app: Application, private val copies: Copies) : AndroidViewModel(app) {
@@ -189,14 +197,20 @@ class Session internal constructor(app: Application, private val copies: Copies)
     private fun confirm(kind: Confirmation) {
         state.value = now.copy(feedback = Feedback(kind))
     }
-    fun error(s: String?) { state.value = now.copy(error = s,feedback = if (s == null) now.feedback else null) }
+    fun error(s: String?, target: ErrorTarget = ErrorTarget.Page) {
+        state.value = now.copy(error = s,errorTarget = target,feedback = if (s == null) now.feedback else null)
+    }
+    internal fun dismissBanner() {
+        if (now.issue(ErrorTarget.Page) != null) error(null) else state.value = now.copy(notice = null)
+    }
     internal fun declineBiometrics() { state.value = now.copy(offerBio = false) }
     fun dismiss() {
         if (now.reminder) prefs.edit().putBoolean("reminded",true).apply()
         state.value = now.copy(notice = null, reminder = false, offerBio = false, error = null)
     }
 
-    private fun runTask(operation: Operation, message: String, work: suspend () -> Unit) {
+    private fun runTask(operation: Operation, message: String, target: ErrorTarget = ErrorTarget.Page,
+                        work: suspend () -> Unit) {
         if (now.busy) return
         val generation = now.generation
         hide()
@@ -209,7 +223,7 @@ class Session internal constructor(app: Application, private val copies: Copies)
                     is NewerFormat -> "Open this backup with a newer version of Priva."
                     is LimitExceeded -> "The file or vault is too large. Choose fewer items or a smaller file."
                     else -> message
-                })
+                },target)
             } finally {
                 if (generation == now.generation && prompt == null) {
                     state.value = now.copy(operation = null, exists = repo.exists(), bioEnabled = bio.enabled)
@@ -238,7 +252,8 @@ class Session internal constructor(app: Application, private val copies: Copies)
             "Restored " + records.size + " items. Check your logins and developer secrets.")
     }
     fun unlock(pass: String, verified: (() -> Unit)? = null) =
-        runTask(if (verified == null) Operation.Open else Operation.Verify,"Wrong passphrase or damaged vault. Check your passphrase and retry.") {
+        runTask(if (verified == null) Operation.Open else Operation.Verify,
+            "Check your passphrase and try again.",ErrorTarget.Passphrase) {
             val opened = repo.unlock(pass)
             if (verified == null) enter(opened)
             else opened.use {
@@ -267,7 +282,7 @@ class Session internal constructor(app: Application, private val copies: Copies)
         state.value = now.copy(bioEnabled = bio.enabled)
     }
     fun enableBiometrics(activity: Activity, phrase: String, done: () -> Unit) =
-        runTask(Operation.Verify,"Couldn’t verify your vault passphrase. Check it and retry.") {
+        runTask(Operation.Verify,"Check your vault passphrase and try again.",ErrorTarget.Passphrase) {
             repo.unlock(phrase).use { require(MessageDigest.isEqual(it.key.raw,key!!.raw)) }
             require(!activity.isDestroyed && !activity.isFinishing)
             done()
@@ -279,16 +294,28 @@ class Session internal constructor(app: Application, private val copies: Copies)
     }
     private fun beginPrompt(activity: Activity, enroll: Boolean, verified: (() -> Unit)?) {
         val generation = now.generation
-        val fallback = "Biometric unlock unavailable. Use your passphrase."
+        fun failed(result: BiometricResult) {
+            when {
+                result == BiometricResult.Cancelled -> Unit
+                enroll -> error("Biometric unlock couldn’t be enabled. Try again in Security.")
+                !bio.enabled -> error("Biometric unlock was reset. Use your passphrase, then enable it again in Security.",
+                    ErrorTarget.BiometricReset)
+                result == BiometricResult.LockedOut -> error("Too many biometric attempts. Use your vault passphrase.",
+                    ErrorTarget.Biometrics)
+                else -> error(biometricFallback,ErrorTarget.Biometrics)
+            }
+        }
+        hide()
         state.value = now.copy(offerBio = false, operation = Operation.Prompt, error = null, feedback = null)
         try {
-            prompt = bio.prompt(activity,if (enroll) key!!.raw else null) { raw ->
+            prompt = bio.prompt(activity,if (enroll) key!!.raw else null) { result ->
+                val raw = (result as? BiometricResult.Success)?.bytes
                 if (generation != now.generation) { raw?.fill(0); return@prompt }
                 prompt = null
                 state.value = now.copy(operation = null,bioEnabled = bio.enabled)
-                if (raw == null) error(fallback)
+                if (raw == null) failed(result)
                 else if (enroll) confirm(Confirmation.BioOn)
-                else runTask(if (verified == null) Operation.Open else Operation.Verify,fallback) {
+                else runTask(if (verified == null) Operation.Open else Operation.Verify,biometricFallback,ErrorTarget.Biometrics) {
                     val opened = try { repo.biometric(raw) } finally { raw.fill(0) }
                     if (verified == null) enter(opened)
                     else opened.use {
@@ -300,10 +327,8 @@ class Session internal constructor(app: Application, private val copies: Copies)
                 }
             }
         } catch (_: Exception) {
-            val retired = !enroll && !bio.enabled
-            state.value = now.copy(operation = null,bioEnabled = bio.enabled,
-                error = if (retired) "Biometric unlock was reset. Use your passphrase, then enable it again in Security."
-                    else fallback)
+            state.value = now.copy(operation = null,bioEnabled = bio.enabled)
+            failed(BiometricResult.Unavailable)
         }
     }
     private suspend fun commit(v: Vault) {
@@ -344,7 +369,7 @@ class Session internal constructor(app: Application, private val copies: Copies)
     fun selected(uri: Uri?, rejected: Boolean = false) {
         picking = false
         resumeItem = null
-        state.value = now.copy(incoming = uri, error = if (rejected) "Choose one file from local Downloads." else null)
+        state.value = now.copy(incoming = uri, errorTarget = ErrorTarget.Page, error = if (rejected) "Choose one file from local Downloads." else null)
     }
     fun cancelImport() {
         state.value = now.copy(incoming = null, backup = null, restoreNew = false, error = null)

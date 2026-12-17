@@ -3,6 +3,11 @@ package app.priva.vault
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Close
+import app.priva.vault.icons.WarningAmber
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +61,37 @@ class Feedback(val confirmation: Confirmation)
                     .padding(4.dp),tint = colors.onPrimaryContainer)
                 Text(text,style = type.titleSmall)
             }
+        }
+    }
+}
+
+// Keep the fallback beside the authentication controls until the next attempt.
+@Composable internal fun AuthenticationStatus(message: String, warning: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp,vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(if (warning) Icons.Outlined.WarningAmber else Icons.Outlined.Lock,null,
+            Modifier.size(20.dp),tint = if (warning) colors.error else colors.primary)
+        Text(message,Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            style = type.bodyMedium,color = colors.onSurface)
+    }
+}
+
+// Persistent, page-wide outcomes need room for recovery steps and backup details.
+// Keep dismissal reachable even when the message needs to scroll at large type.
+@Composable internal fun StatusBanner(message: String, error: Boolean, dismiss: () -> Unit) {
+    val accent = if (error) colors.error else colors.primary
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 8.dp),
+        contentAlignment = Alignment.Center) {
+        val limit = (maxHeight * .4f).coerceIn(48.dp,320.dp)
+        Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().frosted(round)
+            .background(accent.copy(alpha = if (error) .075f else .035f),round)
+            .padding(start = 14.dp,end = 4.dp),verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (error) Icons.Outlined.WarningAmber else Icons.Outlined.Check,null,
+                Modifier.size(22.dp),tint = accent)
+            Text(message,Modifier.weight(1f).heightIn(max = limit).verticalScroll(rememberScrollState())
+                .padding(start = 12.dp,top = 12.dp,bottom = 12.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },style = type.bodyMedium,color = colors.onSurface)
+            Action(Icons.Outlined.Close,"Dismiss",colors.onSurfaceVariant,dismiss)
         }
     }
 }

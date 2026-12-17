@@ -76,6 +76,7 @@ abstract class SecureActivity : ComponentActivity() {
     private lateinit var cover: PrivacyCover
     private var stopped = false
     protected open fun background() = session.lock()
+    private var drawnUnlockPrompt = false
     private var drawnReveal: String? = null
     private var drawnGeneration = -1L
     private val composition get() =
@@ -103,6 +104,7 @@ abstract class SecureActivity : ComponentActivity() {
                 val bottom = if (s.appearance.solid) top else colors.surfaceContainerHigh.toArgb()
                 SideEffect {
                     cover.setPalette(top,bottom)
+                    drawnUnlockPrompt = s.unlockPrompt
                     drawnReveal = s.reveal
                     drawnGeneration = s.generation
                     WindowCompat.getInsetsController(window,window.decorView).apply {
@@ -143,18 +145,27 @@ abstract class SecureActivity : ComponentActivity() {
         }
         session.hide()
     }
-    private fun showIfActive() {
+    private fun showIfActive(focused: Boolean = hasWindowFocus()) {
         if (!::cover.isInitialized) return
         if (cover.visibility == View.VISIBLE) session.checkExpiry()
-        // Cover the whole handoff, including the frames before Android takes
-        // focus and any focus bounce while authentication is pending.
-        if (session.biometricPending || session.now.operation == Operation.Refresh) {
+        val current = session.now
+        if (drawnGeneration != current.generation ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+            getSystemService(KeyguardManager::class.java).isDeviceLocked) {
             conceal()
             return
         }
-        if (!hasWindowFocus() || drawnGeneration != session.now.generation ||
-            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
-            getSystemService(KeyguardManager::class.java).isDeviceLocked) return
+        // Only the empty, non-interactive unlock form may stay behind Android's
+        // prompt. Never expose a previous frame, an Autofill target or an open vault.
+        if (this is MainActivity && session.biometricPending && drawnUnlockPrompt && current.unlockPrompt) {
+            composition?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            cover.visibility = View.GONE
+            return
+        }
+        if (!focused || session.biometricPending || current.operation == Operation.Refresh) {
+            conceal()
+            return
+        }
         if (drawnReveal == null && session.now.reveal == null) {
             composition?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             cover.visibility = View.GONE
@@ -163,7 +174,7 @@ abstract class SecureActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
-            conceal()
+            showIfActive(false)
         } else {
             session.checkExpiry()
             cover.post { showIfActive() }
@@ -215,16 +226,9 @@ abstract class SecureActivity : ComponentActivity() {
     val shield = if (blocked) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
         else Modifier
     Column(shield.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        if (s.error != null || s.notice != null) {
-            val error = s.error != null
-            Surface(color = if (error) colors.errorContainer else colors.primaryContainer) {
-                Row(Modifier.fillMaxWidth().heightIn(max = 144.dp).verticalScroll(rememberScrollState()).padding(start = edge),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.error ?: s.notice.orEmpty(),Modifier.weight(1f).padding(vertical = 10.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },style = type.bodyMedium)
-                    Action(Icons.Outlined.Close,"Dismiss",LocalContentColor.current) { session.dismiss() }
-                }
-            }
+        val error = s.issue(ErrorTarget.Page)
+        (error ?: s.notice)?.let { message ->
+            StatusBanner(message,error != null,session::dismissBanner)
         }
         Box(Modifier.weight(1f)) {
             val operation = s.operation

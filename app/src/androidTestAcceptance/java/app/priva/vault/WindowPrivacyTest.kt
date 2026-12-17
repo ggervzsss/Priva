@@ -3,6 +3,8 @@ package app.priva.vault
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import android.widget.EditText
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams
 import androidx.compose.ui.test.*
@@ -722,6 +724,97 @@ class WindowPrivacyTest {
         assertNotNull(session.now.vault)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         rule.onNodeWithText("Account").assertIsDisplayed()
+    }
+
+    private fun inputs(view: View): List<EditText> = when (view) {
+        is EditText -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { inputs(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    @Test fun authenticationFeedback() {
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        action { lock() }
+        choose("Unlock")
+        rule.waitUntil(30000) { !session.now.busy && session.now.error != null }
+        val issue = requireNotNull(session.now.issue(ErrorTarget.Passphrase))
+        val message = rule.onNodeWithText(issue).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(message.top >= rule.onNodeWithText("Vault passphrase").getUnclippedBoundsInRoot().bottom)
+        rule.onNodeWithContentDescription("Dismiss").assertDoesNotExist()
+        render("passphrase-error")
+        rule.runOnIdle { inputs(root).single().setText("draft") }
+        rule.onNodeWithText(issue).assertDoesNotExist()
+        File(context.noBackupFilesDir,"bio.v1").writeBytes(ByteArray(59))
+        action { lock() }
+        rule.runOnIdle { session.biometric(rule.activity) }
+        val reset = requireNotNull(session.now.issue(ErrorTarget.BiometricReset))
+        rule.onNodeWithText(reset).assertIsDisplayed()
+        rule.onNodeWithText("Use biometrics").assertDoesNotExist()
+        render("unlock-reset")
+        rule.runOnIdle { session.set(Appearance("Dark",reduced = true)) }
+        render("unlock-reset-dark")
+        action { unlock(TEST_KEY) }
+        action { save(samples().first(),false) {} }
+        assertTrue(session.now.reminder)
+        rule.runOnIdle { session.error("Couldn’t save. Check the fields and device storage, then try again.") }
+        render("banner")
+        icon("Dismiss")
+        assertNull(session.now.error)
+        assertTrue(session.now.reminder)
+    }
+
+    // Run after FlowTest#fingerprintSetup, preserving only the disposable QA vault.
+    private fun startUnlockPrompt() {
+        check(session.now.bioEnabled && session.now.vault == null)
+        action { set(Appearance("Light")) }
+        rule.runOnIdle { inputs(root).single().setText("synthetic draft") }
+        icon("Reveal Vault passphrase")
+        assertNotNull(session.now.reveal)
+        choose("Use biometrics")
+        rule.waitUntil(10000) { !rule.activity.hasWindowFocus() && cover.visibility == View.GONE &&
+            session.now.unlockPrompt }
+        rule.runOnIdle {
+            assertTrue(session.biometricPending)
+            assertTrue(inputs(root).isEmpty())
+            assertNull(session.now.reveal)
+            assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+                root.getChildAt(0).importantForAccessibility)
+        }
+        render("unlock-prompt")
+    }
+
+    @Test fun unlockPromptCancel() {
+        startUnlockPrompt()
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        rule.waitUntil(5000) {
+            val window = automation.rootInActiveWindow
+            if (window?.packageName?.toString() != "com.android.systemui") false
+            else window.findAccessibilityNodeInfosByText("Use passphrase").any {
+                it.isVisibleToUser && it.text.toString().equals("Use passphrase",ignoreCase = true) &&
+                    it.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+        }
+        rule.waitUntil(10000) { rule.activity.hasWindowFocus() && !session.now.busy && cover.visibility == View.GONE }
+        action {
+            assertNull(now.vault)
+            assertNull(now.reveal)
+            assertTrue(now.bioEnabled)
+            val input = inputs(root).single()
+            assertTrue(input.text.toString() == "synthetic draft")
+            assertNotNull(input.transformationMethod)
+        }
+    }
+
+    @Test fun unlockPromptSuccess() {
+        startUnlockPrompt()
+        rule.waitUntil(60000) { !session.now.busy && rule.activity.hasWindowFocus() && cover.visibility == View.GONE }
+        action {
+            assertEquals(listOf(samples().first()),now.vault?.records)
+            assertFalse(now.verified)
+            lock()
+        }
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
     }
 
     // No touch or biometric enrollment required. A lock cancels the temporary prompt.

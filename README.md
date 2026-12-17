@@ -1,6 +1,8 @@
-# Priva 1.4.2
+# Priva 1.4.3
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
+
+Version 1.4.3 (16) keeps the locked screen visible behind the fingerprint prompt. Priva removes the passphrase input during authentication. Choose **Use passphrase** to return to your masked draft. Authentication guidance stays beside the relevant control. [Unlock checks](verification/unlock/README.md) cover the handoff and feedback.
 
 Version 1.4.2 (15) removes the ten-second timer from the eye button. Tap again to hide a value. The generator keeps your choice when you refresh, change the length or toggle character types. Leaving the screen, switching apps or locking Priva hides the value.
 

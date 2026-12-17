@@ -40,6 +40,31 @@ class HomeTest {
         image.recycle()
     }
 
+    @Test fun unlockFeedbackAtLargeType() {
+        val session = ViewModelProvider(rule.activity)[Session::class.java]
+        val mode = Appearance("Dark",solid = true,reduced = true)
+        val state = mutableStateOf(Ui(true,mode,bioEnabled = true,error = biometricFallback,
+            errorTarget = ErrorTarget.Biometrics))
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                CompositionLocalProvider(LocalSession provides session, LocalUi provides state.value,
+                    LocalDensity provides Density(LocalDensity.current.density,2f)) {
+                    PrivaTheme(mode) { Surface(Modifier.fillMaxSize()) { Root() } }
+                }
+            }
+        }
+        rule.onNodeWithText(biometricFallback).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Dismiss").assertDoesNotExist()
+        render("unlock-large")
+        rule.onNodeWithText("Unlock").performScrollTo().assertIsDisplayed()
+        val details = "Saved Priva-20261217-090000.priva.json in Downloads/Priva"
+        rule.runOnIdle { state.value = Ui(true,mode,notice = details) }
+        rule.onNodeWithText(details).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Dismiss").assertIsDisplayed()
+        rule.onNodeWithText("Unlock").performScrollTo().assertIsDisplayed()
+        render("notice-large")
+    }
+
     @Test fun generatorCopy() {
         // Exercise the real approval and copy flow without overwriting the phone clipboard.
         var clip: String? = null

@@ -128,13 +128,25 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
             delay(500)
         } while (wait > 0)
     }
-    SecretField("Vault passphrase",phrase,"unlock") { phrase = it }
-    Gap(18)
+    val issue = ui.issue(ErrorTarget.Passphrase)
+    SecretField("Vault passphrase",phrase,"unlock",issue) {
+        phrase = it
+        if (issue != null) session.error(null)
+    }
+    Gap(if (issue == null) 18 else 8)
     if (wait > 0) Note("Try again in " + (wait / 1000 + 1) + " seconds.")
     else Primary(action,Icons.Outlined.LockOpen) { session.unlock(phrase,after) }
-    if (ui.bioEnabled && session.eligible) {
+    val available = ui.bioEnabled && session.eligible
+    if (available) {
         Gap()
         Alternative("Use biometrics") { session.biometric(activity,verified = after) }
+    }
+    val reset = ui.issue(ErrorTarget.BiometricReset)
+    val status = reset ?: ui.issue(ErrorTarget.Biometrics)
+        ?: if (ui.bioEnabled && !available) biometricFallback else null
+    if (status != null) {
+        Gap()
+        AuthenticationStatus(status,warning = reset != null)
     }
 }
 @Composable fun Locked() {
@@ -144,7 +156,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
         if (help) {
             BackHandler { help = false }
             Page("Can’t unlock?",{ help = false }) {
-                Text("Priva can’t reset your passphrase. If biometrics still work, unlock and export a backup with fresh verification.")
+                Text("Priva can’t reset your passphrase. If the correct passphrase fails, the vault may be damaged. If biometrics still work, unlock and export a backup with fresh verification.")
                 Gap()
                 Text("Copy an encrypted backup to another phone. Install Priva, choose Restore backup and enter the backup passphrase. Check your items there before clearing this phone.")
                 Gap()
