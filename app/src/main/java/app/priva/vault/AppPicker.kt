@@ -118,7 +118,7 @@ private fun Context.launcherApps(): List<AppChoice> {
         LazyColumn(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth(),state = state,
             contentPadding = PaddingValues(start = edge,end = edge,bottom = edge)) {
             when {
-                result == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                result == null -> item { LoadingRows("Loading installed apps",apps = true) }
                 apps == null -> item {
                     Problem("Couldn’t load your installed apps.")
                     Alternative("Try again") { reload++ }

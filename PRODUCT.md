@@ -24,7 +24,7 @@ One personal vault per install. No sign-in, network permissions, cloud sync or a
 
 ## Capabilities and Constraints
 
-The PRD governs the format, threat model, workflows and acceptance criteria. Lead with Account. Keep environment and variable controls in Developer secret. Lock on leaving. Keep secrets out of saved state, logs, previews and search indexes. Exports are deliberate and verified.
+The PRD governs the format, threat model, workflows and acceptance criteria. Lead with Account. Keep environment and variable controls in Developer secret. Conceal on leaving, count time away toward inactivity and lock on screen-off. Keep secrets out of saved state, logs, previews and search indexes. Exports are deliberate and verified.
 
 ## Evidence on Hand
 

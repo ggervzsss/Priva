@@ -62,11 +62,11 @@ import androidx.compose.foundation.selection.toggleable
         Alternative("Lock now") { session.lock() }
     }
 }
-@Composable fun Toggle(name: String, on: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch,onValueChange = change).padding(16.dp),
+@Composable fun Toggle(name: String, on: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(on,enabled = enabled, role = Role.Switch,onValueChange = change).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(name,Modifier.weight(1f).padding(end = 12.dp))
-        Switch(on,null)
+        Switch(on,null,enabled = enabled)
     }
 }
 @Composable fun Radios(options: List<String>, selected: Int, choose: (Int) -> Unit) {
@@ -89,6 +89,10 @@ import androidx.compose.foundation.selection.toggleable
     var enrolling by remember { mutableStateOf(false) }
     Step(enrolling,back = !enrolling) {
         if (enrolling) {
+            DisposableEffect(session) {
+                session.sensitivePage = true
+                onDispose { session.sensitivePage = false }
+            }
             var phrase by remember { mutableStateOf("") }
             val cancel = { enrolling = false; session.hide(); session.error(null) }
             BackHandler(onBack = cancel)
@@ -113,7 +117,7 @@ import androidx.compose.foundation.selection.toggleable
                 }
             }
             Gap()
-            Note("Priva also locks when the screen turns off or you leave the app.")
+            Note("Time away counts from your last activity in Priva. Until then, anyone using your unlocked phone can return to the vault. Turning off the screen locks it immediately.")
             Heading("Clipboard privacy")
             Text(clipHelp)
             Gap()
@@ -159,6 +163,8 @@ import androidx.compose.foundation.selection.toggleable
         Text("Tap the copy icon beside one field. To see a hidden value for up to ten seconds, tap the eye.")
         Gap()
         Note(clipHelp)
+        Heading("Generate a password")
+        Text("When adding or editing an account, choose Password and tap Generate password. Adjust the length and character types, then use the password in your draft. Saving it in Priva won’t change it on the website or app.")
         Heading("Linked accounts")
         Text("Choose Provider when saving a service, then select the account you use to sign in. Open that account to see its linked services. Priva records these links offline. To change your actual sign-in, visit the service.")
         Heading("Move to another phone")

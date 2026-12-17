@@ -17,12 +17,18 @@ data class Appearance(
     val solid: Boolean = false, val reduced: Boolean = false, val seconds: Int = 120,
     val groupAccounts: Boolean = true
 )
+enum class Operation(val label: String) {
+    Refresh("Updating vault…"), Open("Unlocking Priva…"), Inspect("Opening backup…"), Create("Creating vault…"),
+    Verify("Verifying identity…"), Change("Changing passphrase…"), Prompt("Waiting for Android…"),
+    Save("Saving changes…"), Delete("Deleting item…"), Merge("Importing backup…"),
+    Export("Saving and verifying backup…")
+}
 data class Ui(
     val exists: Boolean,
     val appearance: Appearance,
     val vault: Vault? = null,
     val generation: Long = 0,
-    val busy: Boolean = false,
+    val operation: Operation? = null,
     val error: String? = null,
     val notice: String? = null,
     val feedback: Feedback? = null,
@@ -35,7 +41,9 @@ data class Ui(
     val returnId: String? = null,
     val verified: Boolean = false,
     val bioEnabled: Boolean = false
-)
+) {
+    val busy get() = operation != null
+}
 
 class Session(app: Application) : AndroidViewModel(app) {
     private val repo = VaultRepository(app,LocalFiles(app))
@@ -55,9 +63,11 @@ class Session(app: Application) : AndroidViewModel(app) {
     internal val biometricPending get() = prompt != null
     private var revealJob: Job? = null
     private var last = elapsedRealtime()
+    private var expiry: Job? = null
     private var verificationTime = 0L
     private var resumeItem: Pair<String,Long>? = null
     var detail: String? = null
+    internal var sensitivePage = false
     var picking = false
     private var indexes = emptyMap<String,String>()
     fun matches(r: Record, q: String) = q.isEmpty() || (indexes[r.id] ?: r.index()).contains(q)
@@ -66,9 +76,15 @@ class Session(app: Application) : AndroidViewModel(app) {
     fun remaining() = repo.remaining()
     init {
         viewModelScope.launch { runCatching { repo.cleanup() } }
-        viewModelScope.launch {
+        scheduleExpiry()
+    }
+    private fun scheduleExpiry() {
+        expiry?.cancel()
+        expiry = viewModelScope.launch {
             while (isActive) {
-                delay(250)
+                // Interaction only moves this deadline later. Recheck at the
+                // old deadline instead of polling a stopped vault four times/s.
+                delay((last + now.appearance.seconds * 1000L - elapsedRealtime()).coerceAtLeast(1))
                 checkExpiry()
             }
         }
@@ -77,16 +93,61 @@ class Session(app: Application) : AndroidViewModel(app) {
     fun checkExpiry() {
         if (elapsedRealtime()-last >= now.appearance.seconds*1000L) lock()
     }
+    // Don't grant extra time on pause, resume or a focus bounce. Android may
+    // freeze a stopped process and delay the timer until after the next start.
+    internal fun background() {
+        if (now.vault == null || now.incoming != null || now.busy || picking) {
+            lock()
+            return
+        }
+        checkExpiry()
+        if (now.vault == null) return
+        hide()
+        forgetVerification()
+        clearFeedback()
+        if (sensitivePage) resetNavigation()
+    }
+
+    private fun resetNavigation(vault: Vault? = now.vault) {
+        detail = null
+        sensitivePage = false
+        // Publish the new generation and end any refresh in the same frame.
+        // runTask intentionally ignores completions from previous generations.
+        state.value = now.copy(vault = vault,operation = null,generation = now.generation + 1,returnId = null)
+    }
+
+    internal fun foreground() {
+        checkExpiry()
+        if (now.vault == null || now.busy || !repo.changedElsewhere) return
+        // Another authenticated activity may have saved a password while away.
+        // Drop stale drafts before they can overwrite that newer snapshot.
+        runTask(Operation.Refresh,"Unlock again to see the latest changes.") {
+            try {
+                val latest = key!!.duplicate().use { repo.refresh(it) }
+                val updated = withContext(Dispatchers.Default) { latest.indexes() }
+                checkExpiry()
+                if (now.vault != null) {
+                    indexes = updated
+                    resetNavigation(latest)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { lock() }
+        }
+    }
+
     fun set(a: Appearance) {
         prefs.edit().putString("theme",a.theme).putBoolean("dynamic",a.dynamic)
             .putBoolean("solid",a.solid).putBoolean("reduced",a.reduced).putInt("seconds",a.seconds)
             .putBoolean("groupAccounts",a.groupAccounts).apply()
+        val reschedule = a.seconds != now.appearance.seconds
         state.value = now.copy(appearance = a)
+        if (reschedule) scheduleExpiry()
     }
     fun lock() {
         last = elapsedRealtime()
         detail?.let { resumeItem = it to last }
         detail = null
+        sensitivePage = false
         verificationTime = 0L
         prompt?.cancel()
         prompt = null
@@ -127,11 +188,11 @@ class Session(app: Application) : AndroidViewModel(app) {
         state.value = now.copy(notice = null, reminder = false, offerBio = false, error = null)
     }
 
-    private fun runTask(message: String, work: suspend () -> Unit) {
+    private fun runTask(operation: Operation, message: String, work: suspend () -> Unit) {
         if (now.busy) return
         val generation = now.generation
         hide()
-        state.value = now.copy(busy = true,error = null,notice = null,feedback = null)
+        state.value = now.copy(operation = operation,error = null,notice = null,feedback = null)
         task = viewModelScope.launch {
             try { work() }
             catch (e: CancellationException) { throw e }
@@ -143,7 +204,7 @@ class Session(app: Application) : AndroidViewModel(app) {
                 })
             } finally {
                 if (generation == now.generation && prompt == null) {
-                    state.value = now.copy(busy = false, exists = repo.exists(), bioEnabled = bio.enabled)
+                    state.value = now.copy(operation = null, exists = repo.exists(), bioEnabled = bio.enabled)
                 } else if (generation != now.generation && now.vault == null) {
                     // A lock can race a completed first write or passphrase change.
                     state.value = now.copy(exists = repo.exists(), bioEnabled = bio.enabled)
@@ -162,14 +223,14 @@ class Session(app: Application) : AndroidViewModel(app) {
             backup = null, restoreNew = false, verified = false)
         last = elapsedRealtime()
     }
-    fun create(pass: String) = runTask("Couldn’t create the vault. Check device storage and retry.") {
+    fun create(pass: String) = runTask(Operation.Create,"Couldn’t create the vault. Check device storage and retry.") {
         val records = now.backup?.records.orEmpty()
         enter(repo.create(Vault(records),pass),true)
         state.value = now.copy(incoming = null, notice = if (records.isEmpty()) null else
             "Restored " + records.size + " items. Check your logins and developer secrets.")
     }
     fun unlock(pass: String, verified: (() -> Unit)? = null) =
-        runTask("Wrong passphrase or damaged vault. Check your passphrase and retry.") {
+        runTask(if (verified == null) Operation.Open else Operation.Verify,"Wrong passphrase or damaged vault. Check your passphrase and retry.") {
             val opened = repo.unlock(pass)
             if (verified == null) enter(opened)
             else opened.use {
@@ -184,7 +245,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         state.value = now.copy(verified = false)
     }
     fun rotate(current: String, next: String, done: () -> Unit) =
-        runTask("Couldn’t change the passphrase. Check the current phrase and available storage.") {
+        runTask(Operation.Change,"Couldn’t change the passphrase. Check the current phrase and available storage.") {
             repo.unlock(current).use { require(MessageDigest.isEqual(it.key.raw,key!!.raw)) }
             val rotated = key!!.duplicate().use { repo.rotate(it,next,now.vault!!) }
             enter(rotated,true)
@@ -198,7 +259,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         state.value = now.copy(bioEnabled = bio.enabled)
     }
     fun enableBiometrics(activity: Activity, phrase: String, done: () -> Unit) =
-        runTask("Couldn’t verify your vault passphrase. Check it and retry.") {
+        runTask(Operation.Verify,"Couldn’t verify your vault passphrase. Check it and retry.") {
             repo.unlock(phrase).use { require(MessageDigest.isEqual(it.key.raw,key!!.raw)) }
             require(!activity.isDestroyed && !activity.isFinishing)
             done()
@@ -211,15 +272,15 @@ class Session(app: Application) : AndroidViewModel(app) {
     private fun beginPrompt(activity: Activity, enroll: Boolean, verified: (() -> Unit)?) {
         val generation = now.generation
         val fallback = "Biometric unlock unavailable. Use your passphrase."
-        state.value = now.copy(offerBio = false, busy = true, error = null, feedback = null)
+        state.value = now.copy(offerBio = false, operation = Operation.Prompt, error = null, feedback = null)
         try {
             prompt = bio.prompt(activity,if (enroll) key!!.raw else null) { raw ->
                 if (generation != now.generation) { raw?.fill(0); return@prompt }
                 prompt = null
-                state.value = now.copy(busy = false,bioEnabled = bio.enabled)
+                state.value = now.copy(operation = null,bioEnabled = bio.enabled)
                 if (raw == null) error(fallback)
                 else if (enroll) confirm(Confirmation.BioOn)
-                else runTask(fallback) {
+                else runTask(if (verified == null) Operation.Open else Operation.Verify,fallback) {
                     val opened = try { repo.biometric(raw) } finally { raw.fill(0) }
                     if (verified == null) enter(opened)
                     else opened.use {
@@ -232,7 +293,7 @@ class Session(app: Application) : AndroidViewModel(app) {
             }
         } catch (_: Exception) {
             val retired = !enroll && !bio.enabled
-            state.value = now.copy(busy = false,bioEnabled = bio.enabled,
+            state.value = now.copy(operation = null,bioEnabled = bio.enabled,
                 error = if (retired) "Biometric unlock was reset. Use your passphrase, then enable it again in Security."
                     else fallback)
         }
@@ -247,7 +308,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         state.value = now.copy(vault = v,reminder = old.records.isEmpty() && !prefs.getBoolean("reminded",false))
     }
     fun save(item: Record, editing: Boolean, newIdentity: Record? = null, done: () -> Unit) =
-        runTask("Couldn’t save. Check the fields and device storage, then try again.") {
+        runTask(Operation.Save,"Couldn’t save. Check the fields and device storage, then try again.") {
             val v = now.vault!!
             val previous = v.records.find { it.id == item.id }
             require(editing == (previous != null))
@@ -264,7 +325,7 @@ class Session(app: Application) : AndroidViewModel(app) {
             })
             done()
         }
-    fun delete(id: String,done: () -> Unit) = runTask("Couldn’t delete. Try again.") {
+    fun delete(id: String,done: () -> Unit) = runTask(Operation.Delete,"Couldn’t delete. Try again.") {
         val v = now.vault!!
         require(v.dependents(id).isEmpty())
         commit(v.changed(v.records.filterNot { it.id == id }))
@@ -280,7 +341,7 @@ class Session(app: Application) : AndroidViewModel(app) {
     fun cancelImport() {
         state.value = now.copy(incoming = null, backup = null, restoreNew = false, error = null)
     }
-    fun inspect(pass: String) = runTask("Wrong passphrase or damaged backup.") {
+    fun inspect(pass: String) = runTask(Operation.Inspect,"Wrong passphrase or damaged backup.") {
         val backup = try { repo.restore(now.incoming!!,pass) }
         catch (e: IllegalStateException) {
             if (e.message == "Use local Downloads") {
@@ -291,7 +352,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         }
         state.value = now.copy(backup = backup)
     }
-    fun merge(plan: Merge, choices: List<Choice>) = runTask("Couldn’t import. Check the vault limits and storage.") {
+    fun merge(plan: Merge, choices: List<Choice>) = runTask(Operation.Merge,"Couldn’t import. Check the vault limits and storage.") {
         if (now.vault == null) state.value = now.copy(restoreNew = true)
         else {
             require(plan.vault == now.vault)
@@ -302,7 +363,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         }
     }
     fun export(pass: String, filename: String,done: () -> Unit) =
-        runTask("Couldn’t save and verify this backup. Check storage and try again.") {
+        runTask(Operation.Export,"Couldn’t save and verify this backup. Check storage and try again.") {
             if (!now.verified || elapsedRealtime()-verificationTime > 120000) {
                 forgetVerification()
                 error("Verify your identity again to export.")

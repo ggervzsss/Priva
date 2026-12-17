@@ -29,7 +29,17 @@ class VaultRepository(
     private val base = File(context.noBackupFilesDir,"vault.v1")
     private val atomic = AtomicFile(base)
     private val prefs = context.getSharedPreferences("attempts", Context.MODE_PRIVATE)
-    companion object { private val mutex = Mutex() }
+    companion object {
+        private val mutex = Mutex()
+        // All vault writers (including PasswordActivity) run in this process.
+        // Share only a change counter. Each session must decrypt with its own key.
+        @Volatile private var commits = 0L
+    }
+    @Volatile private var snapshot = commits
+    internal val changedElsewhere get() = snapshot != commits
+    internal suspend fun refresh(key: Key): Vault = transaction {
+        crypto.decrypt(read(),key).also { snapshot = commits }
+    }
     fun exists() = base.exists() || File(base.path + ".bak").exists()
     private val boot = runCatching {
         Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)
@@ -55,7 +65,7 @@ class VaultRepository(
     private suspend fun opening(block: suspend () -> Opened): Opened {
         var pending: Opened? = null
         return try {
-            transaction { block().also { pending = it } }
+            transaction { block().also { pending = it; snapshot = commits } }
         } catch (t: Throwable) {
             pending?.close()
             throw t
@@ -140,6 +150,7 @@ class VaultRepository(
             if (rotating && biometrics.enabled) biometrics.disable()
             currentCoroutineContext().ensureActive()
             atomic.finishWrite(out)
+            snapshot = ++commits
         } catch (t: Throwable) { atomic.failWrite(out); throw t }
         checkpoint(StorageStep.COMMITTED)
         require(atomic.openRead().use { it.bounded() }.contentEquals(data))

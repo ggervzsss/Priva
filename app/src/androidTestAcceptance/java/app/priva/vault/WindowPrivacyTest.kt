@@ -442,6 +442,162 @@ class WindowPrivacyTest {
         assertEquals(2,saved.dependents(saved.records.single { it.signIn == SignIn.Identity }.id).size)
     }
 
+    @Test fun generatePassword() {
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        icon("Add")
+        tap("Account")
+        tap("Google")
+        field("Email or username","test@example.test")
+        rule.onNodeWithText("Generate password").performScrollTo().assertIsDisplayed()
+        render("generate-entry")
+        tap("Generate password")
+        rule.onNodeWithText("20 characters").assertIsDisplayed()
+        render("generate")
+        icon("Reveal generated password")
+        assertEquals("generated",session.now.reveal)
+        icon("Generate another password")
+        assertNull(session.now.reveal)
+        icon("Copy generated password")
+        rule.onNodeWithText("Before you copy").assertExists()
+        tap("Cancel")
+        icon("Increase length")
+        rule.onNodeWithText("21 characters").assertExists()
+        tap("Uppercase")
+        tap("Lowercase")
+        tap("Symbols")
+        rule.onNodeWithText("Numbers").assertIsNotEnabled()
+        tap("Use password")
+        assertTrue(session.now.vault!!.records.isEmpty())
+        tap("Save")
+        val saved = session.now.vault!!.records.single()
+        assertTrue(saved.password.length == 21 && saved.password.all { it in '0'..'9' })
+        icon("Edit")
+        tap("Generate password")
+        icon("Back")
+        tap("Save changes")
+        assertTrue(saved.password == session.now.vault!!.records.single().password)
+        action { set(Appearance("Dark")) }
+        icon("Edit")
+        tap("Generate password")
+        rule.onNodeWithText("Changes saved").assertDoesNotExist()
+        render("generate-dark")
+        icon("Decrease length")
+        tap("Replace in editor")
+        assertTrue(saved.password == session.now.vault!!.records.single().password)
+        tap("Save changes")
+        action { lock() }
+        action { unlock(TEST_KEY) }
+        val current = session.now.vault!!.records.single().password
+        assertEquals(19,current.length)
+        assertTrue(Alphabet.entries.all { group -> current.any { it in group.characters } })
+    }
+
+    @Test fun quickReturn() {
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        action { save(samples().first(),false) {} }
+        action { dismiss(); clearFeedback() }
+        icon("Settings")
+        tap("Security")
+        tap("5 minutes")
+        assertEquals(300,session.now.appearance.seconds)
+        render("inactivity")
+        icon("Back")
+        icon("Back")
+        tap("Personal")
+        icon("Edit")
+        field("Account nickname (optional)","Unsaved nickname")
+        icon("Reveal Password")
+        val generation = session.now.generation
+        val scenario = rule.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertNull(session.now.reveal)
+        assertEquals(View.VISIBLE,cover.visibility)
+        assertNotNull(session.now.vault)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.waitUntil(5000) { cover.visibility == View.GONE }
+        assertEquals(generation,session.now.generation)
+        rule.onNodeWithText("Unsaved nickname").assertExists()
+        rule.onNodeWithContentDescription("Reveal Password").assertExists()
+        icon("Back")
+        tap("Discard changes")
+        tap("Delete account")
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.onNodeWithText("Delete").assertDoesNotExist()
+        rule.onNodeWithText("Personal").assertExists()
+        action { unlock(TEST_KEY) {} }
+        assertTrue(session.now.verified)
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertFalse(session.now.verified)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        assertNotNull(session.now.vault)
+        action { lock() }
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+    }
+
+    @Test fun suspendedReturn() {
+        action { create(TEST_KEY) }
+        action { dismiss(); set(Appearance(seconds = 300)); interact() }
+        val scenario = rule.activityRule.scenario
+        val original = session.now.generation
+        // Simulate Android suspending the deadline coroutine. Only the QA
+        // session's last input changes. Never adjust the device clock.
+        val last = Session::class.java.getDeclaredField("last").apply { isAccessible = true }
+        val active = session
+        fun idleFor(seconds: Int) {
+            scenario.moveToState(Lifecycle.State.CREATED)
+            rule.runOnUiThread {
+                assertEquals(View.VISIBLE,cover.visibility)
+                last.setLong(active,android.os.SystemClock.elapsedRealtime() - seconds * 1000L)
+            }
+            scenario.moveToState(Lifecycle.State.RESUMED)
+        }
+        idleFor(240)
+        assertNotNull(active.now.vault)
+        assertEquals(original,active.now.generation)
+        assertTrue(android.os.SystemClock.elapsedRealtime() - last.getLong(active) >= 240000)
+        idleFor(300)
+        assertNull(active.now.vault)
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+    }
+
+    @Test fun awayTimeout() {
+        action { create(TEST_KEY) }
+        action { dismiss(); set(Appearance(seconds = 30)); interact() }
+        val scenario = rule.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertNotNull(session.now.vault)
+        Thread.sleep(31000)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        assertNull(session.now.vault)
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+        action { unlock(TEST_KEY) }
+        assertNotNull(session.now.vault)
+    }
+
+    @Test fun concurrentUpdate() {
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        action { save(samples().first(),false) {} }
+        action { dismiss() }
+        val scenario = rule.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        val other = VaultRepository(context,LocalFiles(context))
+        kotlinx.coroutines.runBlocking {
+            other.unlock(TEST_KEY).use {
+                val updated = it.vault.changed(samples().take(2))
+                other.replace(it.vault,updated,it.key)
+            }
+        }
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        action {}
+        assertEquals(2,session.now.vault!!.records.size)
+        rule.onNodeWithContentDescription("2 accounts").assertExists()
+    }
+
     @Test fun windows() {
         check(!session.now.exists)
         action { set(Appearance("Light")) }
@@ -515,9 +671,9 @@ class WindowPrivacyTest {
         icon("Add")
         render("reopened")
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        assertNull(session.now.vault)
+        assertNotNull(session.now.vault)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+        rule.onNodeWithText("Account").assertIsDisplayed()
     }
 
     // No touch or biometric enrollment required. A lock cancels the temporary prompt.

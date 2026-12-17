@@ -188,8 +188,11 @@ class DeviceTest {
         rule.onAllNodesWithText("Production")[0].assertExists()
         assertNull(session.now.reveal)
         rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
-        assertNull(session.now.vault)
+        assertNotNull(session.now.vault)
         rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        idle()
+        rule.onNodeWithText("Unlock Priva").assertDoesNotExist()
+        rule.runOnIdle { session.lock() }
         idle()
         rule.onNodeWithText("Unlock Priva").assertExists()
         typeSecrets(phrase)

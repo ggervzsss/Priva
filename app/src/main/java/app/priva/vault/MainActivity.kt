@@ -54,6 +54,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class MainActivity : SecureActivity() {
+    override fun background() = session.background()
     @Composable override fun Screen() = Root()
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (session.picking) {
@@ -73,6 +74,8 @@ abstract class SecureActivity : ComponentActivity() {
     @Composable protected abstract fun Screen()
     protected val session by viewModels<Session>()
     private lateinit var cover: PrivacyCover
+    private var stopped = false
+    protected open fun background() = session.lock()
     private var drawnReveal: String? = null
     private var drawnGeneration = -1L
     private val composition get() =
@@ -119,26 +122,43 @@ abstract class SecureActivity : ComponentActivity() {
         lifecycleScope.launch {
             var previous = session.now.generation
             session.ui.collect {
-                if (previous != it.generation) { previous = it.generation; conceal() }
+                if (previous != it.generation) {
+                    previous = it.generation
+                    conceal()
+                    // A stopped composition won't collect state until the next
+                    // start. Release its drafts and native inputs on expiry now.
+                    if (stopped) discardContent()
+                }
             }
         }
     }
+    private fun discardContent() {
+        drawnGeneration = -1
+        composition?.disposeComposition()
+    }
     private fun conceal() {
-        if (::cover.isInitialized) cover.visibility = View.VISIBLE
+        if (::cover.isInitialized) {
+            cover.visibility = View.VISIBLE
+            composition?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
         session.hide()
     }
     private fun showIfActive() {
         if (!::cover.isInitialized) return
+        if (cover.visibility == View.VISIBLE) session.checkExpiry()
         // Cover the whole handoff, including the frames before Android takes
         // focus and any focus bounce while authentication is pending.
-        if (session.biometricPending) {
-            cover.visibility = View.VISIBLE
+        if (session.biometricPending || session.now.operation == Operation.Refresh) {
+            conceal()
             return
         }
         if (!hasWindowFocus() || drawnGeneration != session.now.generation ||
             !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
             getSystemService(KeyguardManager::class.java).isDeviceLocked) return
-        if (drawnReveal == null && session.now.reveal == null) cover.visibility = View.GONE
+        if (drawnReveal == null && session.now.reveal == null) {
+            composition?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            cover.visibility = View.GONE
+        }
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -152,20 +172,24 @@ abstract class SecureActivity : ComponentActivity() {
     override fun onUserInteraction() { super.onUserInteraction(); session.interact() }
     override fun onPause() { conceal(); super.onPause() }
     override fun onStart() {
+        session.checkExpiry()
+        stopped = false
         super.onStart()
         composition?.takeIf { it.isAttachedToWindow }?.createComposition()
     }
     override fun onStop() {
         if (!isChangingConfigurations) {
-            session.lock()
-            composition?.disposeComposition()
+            conceal()
+            stopped = true
+            background()
+            if (session.now.vault == null || drawnGeneration != session.now.generation) discardContent()
         }
         super.onStop()
     }
     override fun onResume() {
         super.onResume()
         if (getSystemService(KeyguardManager::class.java).isDeviceLocked) session.lock()
-        session.checkExpiry()
+        else session.foreground()
         cover.post { showIfActive() }
     }
     override fun onDestroy() { unregisterReceiver(screenOff); super.onDestroy() }
@@ -203,10 +227,14 @@ abstract class SecureActivity : ComponentActivity() {
             }
         }
         Box(Modifier.weight(1f)) {
-            CompositionLocalProvider(LocalModalBlocked provides blocked,content = content)
-            if (s.busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Box(Modifier.matchParentSize().clickable(interactionSource = null,indication = null) {})
+            val operation = s.operation
+            Box(if (operation == null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }) {
+                CompositionLocalProvider(LocalModalBlocked provides (blocked || s.busy),content = content)
+            }
+            if (operation != null) {
+                Box(Modifier.matchParentSize().clickable(interactionSource = null,indication = null) {}
+                    .clearAndSetSemantics { })
+                Working(operation)
                 BackHandler {}
             }
         }
@@ -230,6 +258,15 @@ abstract class SecureActivity : ComponentActivity() {
     val activity = LocalActivity.current as MainActivity
     val focus = LocalFocusManager.current
     var pending by remember { mutableStateOf<ConfirmationDialog?>(null) }
+    // A destructive or copy confirmation is never an outstanding authorization
+    // after the user switches away. Keep any underlying ordinary draft.
+    DisposableEffect(activity) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _,event ->
+            if (event == Lifecycle.Event.ON_STOP) pending = null
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
     fun prepareModal() {
         session.hide()
         session.clearFeedback()
@@ -258,6 +295,7 @@ abstract class SecureActivity : ComponentActivity() {
             pending = null
             if (destination.route == "home") activeService = null
             session.hide()
+            session.sensitivePage = destination.route in setOf("change","export")
             session.detail = if (destination.route == "detail/{id}") args?.getString("id") else null
         }
         nav.addOnDestinationChangedListener(listener)

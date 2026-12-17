@@ -114,7 +114,7 @@ internal val Record.identityName: String
 
 @Composable internal fun SignInFields(
     draft: Record, provider: Record?, linkedCount: Int, check: Boolean,
-    expanded: Boolean, selectMethod: (SignIn) -> Unit, choose: () -> Unit, update: (Record) -> Unit
+    expanded: Boolean, generate: () -> Unit, selectMethod: (SignIn) -> Unit, choose: () -> Unit, update: (Record) -> Unit
 ) {
     val linked = draft.signIn == SignIn.Provider
     val identity = draft.signIn == SignIn.Identity
@@ -148,6 +148,11 @@ internal val Record.identityName: String
                 SecretField("Password",draft.password,"password",
                     if (check && !draft.password.validSecret()) "Enter 1–16,384 UTF-8 bytes." else null,true) {
                     update(draft.copy(password = it))
+                }
+                TextButton(onClick = generate,modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Key,null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Generate password")
                 }
             }
         }

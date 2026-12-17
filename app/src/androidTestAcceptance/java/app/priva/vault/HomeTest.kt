@@ -38,6 +38,48 @@ class HomeTest {
         image.recycle()
     }
 
+    @Test fun loadingAndLargeGenerator() {
+        val session = ViewModelProvider(rule.activity)[Session::class.java]
+        val scale = mutableFloatStateOf(1f)
+        val mode = mutableStateOf(Appearance("Light"))
+        val step = mutableIntStateOf(0)
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                val state = Ui(true,mode.value)
+                CompositionLocalProvider(LocalSession provides session, LocalUi provides state,
+                    LocalDensity provides Density(LocalDensity.current.density,scale.floatValue)) {
+                    PrivaTheme(state.appearance) {
+                        Surface(Modifier.fillMaxSize(),color = colors.background,contentColor = colors.onBackground) {
+                            ScreenFrame {
+                                when (step.intValue) {
+                                    0 -> Column(Modifier.fillMaxSize()) {
+                                        Top("Link an app",{})
+                                        Column(Modifier.padding(horizontal = edge,vertical = edge)) {
+                                            Search("","Search installed apps") {}
+                                            LoadingRows("Loading installed apps",apps = true)
+                                        }
+                                    }
+                                    1 -> Working(Operation.Open)
+                                    else -> GeneratorPage(false,{},{},{})
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Loading installed apps").assertIsDisplayed()
+        render("skeleton")
+        rule.runOnIdle { mode.value = Appearance("Dark",solid = true,reduced = true); step.intValue = 1 }
+        rule.mainClock.advanceTimeBy(300)
+        rule.onNodeWithText("Unlocking Priva…").assertIsDisplayed()
+        render("still")
+        rule.runOnIdle { scale.floatValue = 2f; step.intValue = 2 }
+        render("generator-large")
+        rule.onNodeWithText("Use password").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Symbols").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun dockAndFavorites() {
         val session = ViewModelProvider(rule.activity)[Session::class.java]
         val mode = mutableStateOf(Appearance("Light"))

@@ -1,8 +1,10 @@
-# Priva 1.3.1
+# Priva 1.4.0
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
 
-Version 1.3.1 (12) simplifies the [account editor and app picker](verification/account-editor/README.md). Add a nickname to distinguish accounts. Tap the dropdown under **How do you sign in?** to choose **Password**, **Sign in with another account** or **Identity only**. Passwords can have a website and one linked Android app. Search or browse the full list of eligible apps, check the package name and confirm before saving.
+Version 1.4.0 (13) adds an [offline password generator](verification/password-generator/README.md) to password accounts. In **Settings → Security**, the inactivity timeout now includes time away from Priva. Use **Lock now** before handing over an unlocked phone. Loading placeholders follow **Reduce motion**.
+
+Version 1.3.1 (12) simplified the [account editor and app picker](verification/account-editor/README.md). Add a nickname to distinguish accounts. Tap the dropdown under **How do you sign in?** to choose **Password**, **Sign in with another account** or **Identity only**. Passwords can have a website and one linked Android app. Search or browse the full list of eligible apps, check the package name and confirm before saving.
 
 Version 1.3.0 (11) added [Android Autofill and Credential Manager](verification/autofill/README.md) for passwords. Open **Settings → Autofill & passwords** to configure Android. Link an installed app or add the exact HTTPS login website to a password entry. Every fill requires a fresh unlock and account selection. App links require Priva 1.3.0 or later to restore.
 
