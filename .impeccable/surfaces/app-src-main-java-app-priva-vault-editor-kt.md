@@ -17,11 +17,6 @@ FORM: seed: none (pinned) “Usability and Account Editor Refinements as you rec
 INTERACTION: Expand in place to show other available methods, mark the current choice and collapse on selection or Back. A method change replaces the inputs on the shared axis. Selecting an app opens the secure confirmation and returns to the draft. Honor reduced motion.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
-## Password generation and loading
-THESIS: Generate a password inside the account draft, with explicit acceptance before any replacement.
-OWN-WORLD: Use the existing glass top bar and action dock, cobalt primary, opaque Manrope-led panels, high contrast in dark and solid modes.
-STORY: Generate beneath the password field, check length and characters, then use the result or go back without changing the draft.
-FIRST VIEWPORT: Masked preview with reveal and refresh above a length slider and four character switches. Keep the primary action within reach on tall phones. List loading uses a single pulse across icon and text silhouettes.
-FORM: seed: none (pinned) “consistent with our Liquid Glass and Material 3 Expressive design”
-INTERACTION: Use the editor’s shared-axis step. Mask on regeneration and focus loss. Use still placeholders under Reduce motion.
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+## Password entry and loading
+
+The account form accepts typed or pasted passwords. The generator lives on Home. App list loading uses a single pulse across icon and text silhouettes, with still placeholders under Reduce motion.

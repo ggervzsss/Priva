@@ -44,7 +44,7 @@ import app.priva.vault.icons.*
         enter = EnterTransition.None, exit = ExitTransition.None) {
         val focus = remember { FocusRequester() }
         val scroll = rememberScrollState()
-        val title = "What would you like to save?"
+        val title = "What would you like to do?"
         val fling = with(LocalDensity.current) { 400.dp.toPx() }
         var height by remember { mutableIntStateOf(0) }
         var drag by remember { mutableFloatStateOf(0f) }
@@ -84,6 +84,8 @@ import app.priva.vault.icons.*
                         Panel { Option(Icons.Outlined.Person,"Account","Password or provider sign-in.") { select("new/account") } }
                         Gap(10)
                         Panel { Option(Icons.Outlined.DataObject,"Developer secret","API keys and environment variables.") { select("new/developer") } }
+                        Gap(10)
+                        Panel { Option(Icons.Outlined.Key,"Password generator","Copy a password without saving it.") { select("generator") } }
                         Gap(20)
                     }
                 }

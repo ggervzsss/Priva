@@ -1,8 +1,12 @@
-# Priva 1.4.0
+# Priva 1.4.2
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
 
-Version 1.4.0 (13) adds an [offline password generator](verification/password-generator/README.md) to password accounts. In **Settings → Security**, the inactivity timeout now includes time away from Priva. Use **Lock now** before handing over an unlocked phone. Loading placeholders follow **Reduce motion**.
+Version 1.4.2 (15) removes the ten-second timer from the eye button. Tap again to hide a value. The generator keeps your choice when you refresh, change the length or toggle character types. Leaving the screen, switching apps or locking Priva hides the value.
+
+Version 1.4.1 (14) moves the [password generator](verification/password-generator/README.md) from account forms to Home. Tap the key or choose **+ → Password generator**. Set the length and character types, then tap **Copy password** to paste it anywhere. This works with an empty vault. The utility remembers settings only.
+
+Version 1.4.0 (13) added an [offline password generator](verification/password-generator/README.md) to password accounts. In **Settings → Security**, the inactivity timeout now includes time away from Priva. Use **Lock now** before handing over an unlocked phone. Loading placeholders follow **Reduce motion**.
 
 Version 1.3.1 (12) simplified the [account editor and app picker](verification/account-editor/README.md). Add a nickname to distinguish accounts. Tap the dropdown under **How do you sign in?** to choose **Password**, **Sign in with another account** or **Identity only**. Passwords can have a website and one linked Android app. Search or browse the full list of eligible apps, check the package name and confirm before saving.
 

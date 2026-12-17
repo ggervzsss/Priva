@@ -1,15 +1,45 @@
-# Priva 1.4.0 · Password generation and app switching
+# Priva · Password generation and app switching
 
-## Create or replace a password
+## Use the standalone generator
 
-1. Add or edit an account, select **Password** and tap **Generate password**.
-2. Keep the 20-character default or choose 16–64 characters. Adjust uppercase, lowercase, numbers and symbols to suit the site. At least one type must stay on. Every enabled type appears at least once. A symbol comes from `!@#$%&*+-=?_`.
-3. The eye reveals the candidate temporarily. Refresh generates another password. Copy uses the existing sensitive clipboard path and first-copy warning. Copying leaves the draft unchanged.
-4. Tap **Use password** or **Replace in editor**. Back leaves the original draft alone. **Save** or **Save changes** writes the account to the local encrypted vault.
+Starting in 1.4.1, unlock Priva and tap the key on the Home bar, or open **+ → Password generator**. You can use the utility even if your vault contains no accounts.
 
-Only the service can change the actual login. Keep access to the old credential until the service confirms the change. Unsaved drafts can be lost on lock, process death or a conflicting save through Android's password provider. The generator is for service passwords. Keep vault and backup passphrases independently recoverable.
+- A fresh password is ready when the page opens. Change its length or character switches to generate another one. The circular arrow regenerates with the same settings.
+- The password starts hidden. In 1.4.2, tap the eye to see each new password as you adjust the settings or refresh. Tap again to hide it. Leaving the screen, switching apps or locking Priva hides it too.
+- Tap **Copy password** to copy even when the password is hidden. The first-copy warning hides any visible password. Later copies leave the eye as you set it. **Copied** confirms that Priva handed the password to Android. Paste it only into a trusted destination. Android or your keyboard may retain clipboard contents.
+- Back closes the generator. Priva stores only your length and character choices in local preferences. It creates no vault entry or password history. Keep a separate copy somewhere safe if you need the password again.
+
+If you want to save the password in Priva, copy it before opening the account editor. Select **Password**, paste into the password field and save. Changing a password in Priva does not change it on the service. Generation is available only from Home and the **+** menu.
+
+Choose 16–64 characters and any nonempty combination of uppercase, lowercase, numbers and symbols. Every selected type appears at least once. The available symbols are `!@#$%&*+-=?_`.
 
 [CISA recommends at least 16 characters](https://www.cisa.gov/sites/default/files/2025-09/Poster2_Practice_These_Four_Essentials_CAMToolkit2025_508.pdf) and unique, random passwords. [NIST SP 800-63B-4 §3.1.1.2](https://pages.nist.gov/800-63-4/sp800-63b.html#passwordver) sets a 15-character minimum for verifiers using a password as the only factor. It supports password managers and discourages verifier composition rules. Priva chooses 20 as a default with extra margin. These options govern generation only. Manually entered credentials retain their existing validation.
+
+### Android 16 checks for 1.4.2
+
+All 30 local tests and 12 Android 16 checks passed. The HOT 70 ran the device checks in the isolated QA app with synthetic data.
+
+- A developer value stayed visible past the previous ten-second limit. Tapping the eye hid it. Revealing a second passphrase hid the first.
+- The generator kept the chosen visibility through refresh, slider changes, character switches and repeat copying with an in-memory clipboard. The first-copy confirmation hid the value.
+- Navigation, a quick app switch and locking cleared visibility. Two inactivity runs lost focus and timed out. With the QA app in the foreground, the 30-second inactivity lock cleared the revealed password and returned to the unlock screen.
+- The signed 1.4.2 update kept the existing 1.4.1 application ID, data directory identifiers and original installation time. The installed APK matched the signed archive. Verification did not open the personal vault.
+
+### Android 16 checks for 1.4.1
+
+All 30 local checks and 11 Android 16 checks passed. These views use synthetic data from the isolated QA app on the Infinix HOT 70.
+
+| Home | Add menu | Generator |
+| --- | --- | --- |
+| ![Home with key shortcut](standalone/light.png) | ![Named generator option](standalone/utility-menu.png) | ![Copy password dock](standalone/generator.png) |
+
+| Saved preferences | New account | Edit account |
+| --- | --- | --- |
+| ![Dark generator with custom settings](standalone/generator-dark.png) | ![New account without generator](standalone/new-account.png) | ![Edit without generator](standalone/edit-account.png) |
+
+- `WindowPrivacyTest.standaloneGenerator` exercises both entry points with an empty vault, masking, refresh, clipboard cancellation, saved settings after locking, and the new-account form.
+- `HomeTest.generatorCopy` uses an in-memory clipboard substitute. It verifies first-copy approval, character constraints, a new value on refresh, no vault changes and blocked copying after lock. The phone’s system clipboard and external paste were not exercised.
+- `WindowPrivacyTest.passwordEditor` checks that the shortcut is absent and an existing password survives a nickname edit and unlock.
+- `HomeTest.loadingAndLargeGenerator` checks the standalone action at 200% text with reduced motion and solid surfaces.
 
 ## Switch apps
 
@@ -29,7 +59,9 @@ The original app had two indeterminate linear indicators and no circular spinner
 
 Reduce motion keeps placeholders static. The animated state changes opacity on a single layer. No password, package identifier or account count determines placeholder dimensions.
 
-## Android 16 verification
+## Historical verification for 1.4.0
+
+The following captures and tests document the original editor implementation. Version 1.4.1 moved generation out of the account form.
 
 The HOT 70 (Infinix X6895, API 36) ran the separate acceptance build with synthetic data. The images below are renders of that protected QA window. The loading examples use the actual composables with an intentionally held loading state. Light and dark modes use the existing glass surfaces. The large text example uses 200% text, solid surfaces and reduced motion.
 

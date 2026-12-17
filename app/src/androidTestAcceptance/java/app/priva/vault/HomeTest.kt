@@ -14,6 +14,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Rule
@@ -38,6 +40,51 @@ class HomeTest {
         image.recycle()
     }
 
+    @Test fun generatorCopy() {
+        // Exercise the real approval and copy flow without overwriting the phone clipboard.
+        var clip: String? = null
+        val session = rule.runOnIdle { Session(rule.activity.application,Copies { clip = it }) }
+        try {
+            rule.runOnUiThread { session.create(TEST_KEY) }
+            rule.waitUntil(30000) { !session.now.busy }
+            rule.runOnUiThread {
+                session.dismiss()
+                rule.activity.setContent {
+                    val state by session.ui.collectAsState()
+                    CompositionLocalProvider(LocalSession provides session, LocalUi provides state) {
+                        PrivaTheme(state.appearance) { Surface(Modifier.fillMaxSize()) { Root() } }
+                    }
+                }
+            }
+            val before = session.now.vault
+            rule.onNodeWithContentDescription("Password generator").performClick()
+            rule.onNodeWithContentDescription("Increase length").performClick()
+            rule.onNodeWithText("Symbols").performScrollTo().performClick()
+            val copy = rule.onNodeWithText("Copy password")
+            copy.performClick()
+            assertNull(clip)
+            rule.onNodeWithText("Copy").performClick()
+            val first = requireNotNull(clip)
+            assertEquals(21,first.length)
+            assertTrue(first.none { it in Alphabet.Symbols.characters })
+            rule.onNodeWithText("Copied").assertIsDisplayed()
+            rule.onNodeWithContentDescription("Reveal generated password").performClick()
+            rule.onNodeWithText(first).assertDoesNotExist()
+            rule.onNodeWithContentDescription("Generate another password").performClick()
+            copy.performClick()
+            assertTrue(first != clip)
+            rule.onNodeWithContentDescription("Hide generated password").assertIsDisplayed()
+            rule.onNodeWithText(requireNotNull(clip)).assertDoesNotExist()
+            assertTrue(session.warned)
+            assertEquals(before,session.now.vault)
+            val previous = clip
+            rule.runOnIdle { session.lock(); session.copy("blocked") }
+            assertTrue(previous == clip)
+        } finally {
+            rule.runOnUiThread { session.lock(); session.viewModelScope.cancel() }
+        }
+    }
+
     @Test fun loadingAndLargeGenerator() {
         val session = ViewModelProvider(rule.activity)[Session::class.java]
         val scale = mutableFloatStateOf(1f)
@@ -60,7 +107,7 @@ class HomeTest {
                                         }
                                     }
                                     1 -> Working(Operation.Open)
-                                    else -> GeneratorPage(false,{},{},{})
+                                    else -> GeneratorPage(back = {},ask = {})
                                 }
                             }
                         }
@@ -75,9 +122,8 @@ class HomeTest {
         rule.onNodeWithText("Unlocking Priva…").assertIsDisplayed()
         render("still")
         rule.runOnIdle { scale.floatValue = 2f; step.intValue = 2 }
-        render("generator-large")
-        rule.onNodeWithText("Use password").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Symbols").performScrollTo().assertIsDisplayed()
+        render("standalone-large")
+        rule.onNodeWithText("Copy password").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun dockAndFavorites() {

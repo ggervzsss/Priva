@@ -18,9 +18,13 @@ Starting in 1.4.0, the main session can hold its decrypted vault, working key an
 
 The main window revokes export approval and dismisses pending confirmations on stop. Interrupted authentication, operations in progress, import handoffs, screen-off, device lock, manual lock and cold start still require unlocking. Autofill and Credential Manager keep a separate approval session with a fresh unlock per request. After another session commits, the main session must refresh from authenticated storage with its own key. A failed refresh locks the vault. The process-wide change counter contains no credentials.
 
+### Revealing secrets
+
+Starting in 1.4.2, the eye button reveals one field at a time without a separate timeout. Anyone looking at the screen can read the visible value until you hide it or Priva masks it. Tap the eye again before showing the screen to someone else. Opening a confirmation, navigating away, losing window focus or locking clears the selection. Revealing a field does not disable the inactivity lock. Priva keeps the field identifier in memory only and never saves a preference to reveal future passwords.
+
 ### Password generation
 
-[Generator implementation](../app/src/main/java/app/priva/vault/PasswordGenerator.kt) uses [Android SecureRandom](https://developer.android.com/privacy-and-security/risks/weak-prng) with no application-supplied seed. Each character is selected using a bounded random integer. The generator discards complete candidates that miss any enabled character type, which avoids fixed character positions. The temporary character array is cleared. Immutable strings and the OS clipboard have the limitations described above. Generated values use the existing account password field, encryption and backup format.
+[Generator implementation](../app/src/main/java/app/priva/vault/PasswordGenerator.kt) uses [Android SecureRandom](https://developer.android.com/privacy-and-security/risks/weak-prng) with no application-supplied seed. Each character is selected using a bounded random integer. The generator discards complete candidates that miss any enabled character type, which avoids fixed character positions. The temporary character array is cleared. Immutable strings and the OS clipboard have the limitations described above. Standalone generation requires an unlocked vault and creates no record. Only a numeric length and the names of enabled character types enter preferences. The password stays in the screen’s local state until the screen closes or the session ends. Copying uses the same first-copy confirmation and sensitive clipboard flag as other secrets. If the user pastes a password into the account editor and saves, the existing vault encryption and backup format apply.
 
 ## Storage and transactions
 

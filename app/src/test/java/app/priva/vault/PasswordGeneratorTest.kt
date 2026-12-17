@@ -20,6 +20,15 @@ class PasswordGeneratorTest {
         }
     }
 
+    @Test fun restoreOnlyValidUtilitySettings() {
+        val expected = GeneratorOptions(24,setOf(Alphabet.Upper,Alphabet.Digits))
+        assertEquals(expected,GeneratorOptions.load(24,"Digits,Upper"))
+        for (groups in listOf(null,"","Unknown","Upper,Unknown")) {
+            assertEquals(GeneratorOptions(),GeneratorOptions.load(24,groups))
+        }
+        for (length in listOf(15,65)) assertEquals(GeneratorOptions(),GeneratorOptions.load(length,"Lower"))
+    }
+
     @Test fun invalidOptionsFailClosed() {
         assertThrows(IllegalArgumentException::class.java) { PasswordGenerator.generate(20,emptySet()) }
         for (size in listOf(-1,0,15,65,Int.MAX_VALUE))

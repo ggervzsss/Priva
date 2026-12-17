@@ -9,6 +9,21 @@ internal enum class Alphabet(val title: String, val characters: String) {
     Symbols("Symbols", "!@#$%&*+-=?_")
 }
 
+internal data class GeneratorOptions(
+    val length: Int = PasswordGenerator.DEFAULT,
+    val groups: Set<Alphabet> = Alphabet.entries.toSet()
+) {
+    companion object {
+        fun load(length: Int, names: String?): GeneratorOptions {
+            val selected = names?.split(',')?.toSet() ?: return GeneratorOptions()
+            val groups = Alphabet.entries.filter { it.name in selected }.toSet()
+            if (length !in PasswordGenerator.MIN..PasswordGenerator.MAX ||
+                groups.isEmpty() || groups.size != selected.size) return GeneratorOptions()
+            return GeneratorOptions(length,groups)
+        }
+    }
+}
+
 internal object PasswordGenerator {
     const val DEFAULT = 20
     const val MIN = 16

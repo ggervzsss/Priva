@@ -192,7 +192,10 @@ import androidx.compose.foundation.selection.selectableGroup
             Mark(38.dp)
             Spacer(Modifier.width(9.dp))
             Text("Priva",Modifier.weight(1f),style = type.headlineMedium)
+            Action(Icons.Outlined.Key,"Password generator",colors.primary) { go("generator") }
+            Spacer(Modifier.width(8.dp))
             Action(Icons.Outlined.Lock,"Lock now") { session.lock() }
+            Spacer(Modifier.width(8.dp))
             Action(Icons.Outlined.Settings,"Settings") { go("settings") }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {

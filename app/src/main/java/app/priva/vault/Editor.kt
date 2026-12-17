@@ -94,7 +94,6 @@ private val environments = listOf("Development","Test","Staging","Production")
     var choosingProvider by remember { mutableStateOf(false) }
     var pendingIdentity by remember { mutableStateOf<Record?>(null) }
     var methodsOpen by remember { mutableStateOf(false) }
-    var generating by remember { mutableStateOf(false) }
     var choosingApp by remember { mutableStateOf(false) }
     var editTitle by remember { mutableStateOf(first.title != first.serviceName) }
     var custom by remember { mutableStateOf(first.environment.isNotEmpty() && first.environment !in environments) }
@@ -122,7 +121,6 @@ private val environments = listOf("Development","Test","Staging","Production")
     fun leave() {
         session.hide()
         when {
-            generating -> generating = false
             methodsOpen -> methodsOpen = false
             choosingApp -> choosingApp = false
             choosingProvider -> choosingProvider = false
@@ -163,19 +161,8 @@ private val environments = listOf("Development","Test","Staging","Production")
         check = true
         if (runCatching { candidate.validate() }.isSuccess) review()
     }
-    val step = when {
-        generating -> "generate"
-        choosingApp -> "application"
-        choosingProvider -> "provider"
-        picker -> "service"
-        else -> "edit"
-    }
-    Step(step,back = step == "edit") {
-        if (generating) GeneratorPage(draft.password.isNotEmpty(),::leave,ask) {
-            draft = draft.copy(password = it)
-            generating = false
-        }
-        else if (choosingApp) AppPicker(::leave,ask) { pin ->
+    Step(Triple(picker,choosingProvider,choosingApp),back = !picker && !choosingApp && !choosingProvider) {
+        if (choosingApp) AppPicker(::leave,ask) { pin ->
             draft = draft.copy(appPin = pin)
             choosingApp = false
         }
@@ -274,7 +261,6 @@ private val environments = listOf("Development","Test","Staging","Production")
                         draft = draft.copy(label = it.ifEmpty { null })
                     }
                     SignInFields(draft,provider,linkedCount,check,methodsOpen,
-                        generate = { session.hide(); session.clearFeedback(); methodsOpen = false; generating = true },
                         selectMethod = { method ->
                             methodsOpen = !methodsOpen && method == draft.signIn
                             if (method != draft.signIn) draft = draft.copy(signIn = method)

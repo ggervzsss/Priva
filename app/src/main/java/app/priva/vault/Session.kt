@@ -45,10 +45,10 @@ data class Ui(
     val busy get() = operation != null
 }
 
-class Session(app: Application) : AndroidViewModel(app) {
+class Session internal constructor(app: Application, private val copies: Copies) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app,AndroidCopies(app))
     private val repo = VaultRepository(app,LocalFiles(app))
     private val bio: Biometrics = StrongBiometrics(app)
-    private val copies: Copies = AndroidCopies(app)
     private val prefs = app.getSharedPreferences("preferences",0)
     private val state = MutableStateFlow(Ui(repo.exists(),Appearance(
         prefs.getString("theme","System")!!, prefs.getBoolean("dynamic",false),
@@ -61,7 +61,6 @@ class Session(app: Application) : AndroidViewModel(app) {
     private var task: Job? = null
     private var prompt: CancellationSignal? = null
     internal val biometricPending get() = prompt != null
-    private var revealJob: Job? = null
     private var last = elapsedRealtime()
     private var expiry: Job? = null
     private var verificationTime = 0L
@@ -161,21 +160,30 @@ class Session(app: Application) : AndroidViewModel(app) {
     }
     override fun onCleared() = lock()
     fun hide() {
-        revealJob?.cancel()
         state.value = now.copy(reveal = null)
     }
     fun reveal(name: String) {
-        val was = now.reveal
-        hide()
-        if (was != name) {
-            state.value = now.copy(reveal = name)
-            revealJob = viewModelScope.launch { delay(10000); state.value = now.copy(reveal = null) }
-        }
+        state.value = now.copy(reveal = if (now.reveal == name) null else name)
     }
-    fun copy(value: String) {
-        if (key == null) return
-        prefs.edit().putBoolean("warned",true).apply()
-        try { copies.copy(value) } catch (_: Exception) { error("Couldn’t copy. Try again.") }
+    internal fun generatorOptions() = GeneratorOptions.load(
+        prefs.getInt("generatorLength",PasswordGenerator.DEFAULT),prefs.getString("generatorGroups",null)
+    )
+    internal fun rememberGenerator(options: GeneratorOptions) {
+        prefs.edit().putInt("generatorLength",options.length)
+            .putString("generatorGroups",options.groups.joinToString(",") { it.name }).apply()
+    }
+    fun copy(value: String): Boolean {
+        checkExpiry()
+        if (key == null) return false
+        return try {
+            copies.copy(value)
+            prefs.edit().putBoolean("warned",true).apply()
+            error(null)
+            true
+        } catch (_: Exception) {
+            error("Couldn’t copy. Try again.")
+            false
+        }
     }
     fun clearFeedback() { state.value = now.copy(feedback = null) }
     private fun confirm(kind: Confirmation) {

@@ -442,56 +442,104 @@ class WindowPrivacyTest {
         assertEquals(2,saved.dependents(saved.records.single { it.signIn == SignIn.Identity }.id).size)
     }
 
-    @Test fun generatePassword() {
+    @Test fun passphraseVisibility() {
+        tap("Create vault")
+        icon("Reveal Vault passphrase")
+        icon("Reveal Confirm passphrase")
+        rule.onNodeWithContentDescription("Reveal Vault passphrase").assertExists()
+        icon("Hide Confirm passphrase")
+        rule.onNodeWithContentDescription("Reveal Confirm passphrase").assertExists()
+        icon("Reveal Vault passphrase")
+        icon("Back")
+        tap("Create vault")
+        rule.onNodeWithContentDescription("Reveal Vault passphrase").assertExists()
+        assertNull(session.now.reveal)
+    }
+
+    @Test fun standaloneGenerator() {
         action { set(Appearance("Light")) }
         action { create(TEST_KEY) }
         action { dismiss() }
-        icon("Add")
-        tap("Account")
-        tap("Google")
-        field("Email or username","test@example.test")
-        rule.onNodeWithText("Generate password").performScrollTo().assertIsDisplayed()
-        render("generate-entry")
-        tap("Generate password")
+        val before = session.now.vault
+        render("empty-tools")
+        icon("Password generator")
         rule.onNodeWithText("20 characters").assertIsDisplayed()
-        render("generate")
+        rule.onNodeWithText("Copy password").assertIsDisplayed()
+        rule.onNodeWithText("Use password").assertDoesNotExist()
+        render("generator")
         icon("Reveal generated password")
         assertEquals("generated",session.now.reveal)
         icon("Generate another password")
-        assertNull(session.now.reveal)
-        icon("Copy generated password")
-        rule.onNodeWithText("Before you copy").assertExists()
-        tap("Cancel")
-        icon("Increase length")
-        rule.onNodeWithText("21 characters").assertExists()
-        tap("Uppercase")
-        tap("Lowercase")
-        tap("Symbols")
-        rule.onNodeWithText("Numbers").assertIsNotEnabled()
-        tap("Use password")
-        assertTrue(session.now.vault!!.records.isEmpty())
-        tap("Save")
-        val saved = session.now.vault!!.records.single()
-        assertTrue(saved.password.length == 21 && saved.password.all { it in '0'..'9' })
-        icon("Edit")
-        tap("Generate password")
-        icon("Back")
-        tap("Save changes")
-        assertTrue(saved.password == session.now.vault!!.records.single().password)
-        action { set(Appearance("Dark")) }
-        icon("Edit")
-        tap("Generate password")
-        rule.onNodeWithText("Changes saved").assertDoesNotExist()
-        render("generate-dark")
+        rule.onNodeWithText("New password ready").assertExists()
+        val shown = rule.onNodeWithContentDescription("Hide generated password")
+        shown.assertIsDisplayed()
+        rule.onNodeWithContentDescription("Password length")
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(22f) }
+        rule.onNodeWithText("22 characters").assertExists()
+        shown.assertIsDisplayed()
         icon("Decrease length")
-        tap("Replace in editor")
-        assertTrue(saved.password == session.now.vault!!.records.single().password)
+        shown.assertIsDisplayed()
+        tap("Symbols")
+        shown.assertExists()
+        icon("Hide generated password")
+        icon("Generate another password")
+        assertNull(session.now.reveal)
+        icon("Reveal generated password")
+        tap("Copy password")
+        rule.onNodeWithText("Before you copy").assertIsDisplayed()
+        assertNull(session.now.reveal)
+        tap("Cancel")
+        assertFalse(session.warned)
+        icon("Reveal generated password")
+        icon("Back")
+        assertNull(session.now.reveal)
+        icon("Add")
+        render("utility-menu")
+        tap("Password generator")
+        rule.onNodeWithText("21 characters").assertIsDisplayed()
+        rule.onNodeWithText("Symbols").assertIsOff()
+        icon("Reveal generated password")
+        action { lock() }
+        assertNull(session.now.reveal)
+        rule.onNodeWithText("Copy password").assertDoesNotExist()
+        action { unlock(TEST_KEY) }
+        action { set(Appearance("Dark")) }
+        icon("Password generator")
+        rule.onNodeWithText("21 characters").assertExists()
+        rule.onNodeWithText("Symbols").assertIsOff()
+        render("generator-dark")
+        androidx.test.espresso.Espresso.pressBack()
+        assertEquals(before,session.now.vault)
+        icon("Add")
+        tap("Account")
+        tap("Google")
+        rule.onNodeWithContentDescription("Reveal Password").assertExists()
+        rule.onNodeWithText("Generate password").assertDoesNotExist()
+        rule.onNodeWithText("Password generator").assertDoesNotExist()
+        render("new-account")
+        assertEquals(before,session.now.vault)
+    }
+
+    @Test fun passwordEditor() {
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        val original = samples().first()
+        action { save(original,false) {} }
+        action { dismiss(); clearFeedback() }
+        tap("Personal")
+        icon("Edit")
+        rule.onNodeWithText("Generate password").assertDoesNotExist()
+        rule.onNodeWithText("Password generator").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Reveal Password").assertIsDisplayed()
+        render("edit-account")
+        field("Account nickname (optional)","Renamed")
         tap("Save changes")
         action { lock() }
         action { unlock(TEST_KEY) }
-        val current = session.now.vault!!.records.single().password
-        assertEquals(19,current.length)
-        assertTrue(Alphabet.entries.all { group -> current.any { it in group.characters } })
+        val saved = session.now.vault!!.records.single()
+        assertTrue(original.password == saved.password)
+        assertEquals("Renamed",saved.label)
     }
 
     @Test fun quickReturn() {
@@ -823,7 +871,7 @@ class WindowPrivacyTest {
         }
         action { set(Appearance("Light")) }
         icon("Add")
-        rule.onNodeWithText("What would you like to save?").performTouchInput {
+        rule.onNodeWithText("What would you like to do?").performTouchInput {
             swipe(center,center.copy(y = center.y + 450f),200)
         }
         rule.onNodeWithContentDescription("Add").assertIsDisplayed()

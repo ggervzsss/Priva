@@ -305,7 +305,7 @@ abstract class SecureActivity : ComponentActivity() {
     var filter by remember { mutableIntStateOf(0) }
     val startId = ui.returnId
     fun go(route: String) {
-        session.hide()
+        if (route == "generator") prepareModal() else session.hide()
         session.error(null)
         nav.navigate(route) { launchSingleTop = true }
     }
@@ -426,6 +426,7 @@ abstract class SecureActivity : ComponentActivity() {
                         val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
                         Editor(item,item.dev,::back,::open,::ask)
                     }
+                    composable("generator") { GeneratorPage(back = ::back,ask = ::ask) }
                     composable("settings") { Settings(::back,::go) }
                     composable("autofill") { PasswordSettings(::back) }
                     composable("security") { Security(::back,::go) }

@@ -264,8 +264,14 @@ class FlowTest {
         icon("Reveal Value")
         ready()
         assertNotNull(session.now.reveal)
-        rule.waitUntil(15000) { session.now.reveal == null }
+        Thread.sleep(11_000) // Stay on the same screen past the old ten-second timeout.
+        icon("Hide Value")
+        ready()
+        assertNull(session.now.reveal)
+        icon("Reveal Value")
         icon("Edit")
+        ready()
+        assertNull(session.now.reveal)
         secret("transient-synthetic-draft")
         val saved = Bundle()
         rule.runOnIdle {
@@ -308,7 +314,11 @@ class FlowTest {
         action { set(Appearance(theme="Light",dynamic=true,seconds=30)); interact() }
         rule.activityRule.scenario.recreate()
         rule.onNodeWithText("Restore backup").assertExists()
+        icon("Password generator")
+        icon("Reveal generated password")
+        rule.onNodeWithContentDescription("Hide generated password").assertExists()
         rule.waitUntil(40000) { session.now.vault == null }
+        assertNull(session.now.reveal)
         rule.onNodeWithText("Unlock Priva").assertExists()
     }
 
