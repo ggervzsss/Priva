@@ -1,7 +1,6 @@
 package app.priva.vault
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -19,8 +18,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.priva.vault.icons.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable internal fun PasswordAccess(request: PasswordRequest, cancel: () -> Unit, choose: (Record?) -> Unit) {
     val exists = ui.exists
@@ -119,74 +116,27 @@ import kotlinx.coroutines.withContext
     Page("Autofill & passwords",back) {
         val enabled = remember { context.getSystemService(AutofillManager::class.java).hasEnabledAutofillServices() }
         Panel {
-            Option(Icons.Outlined.Key,"Autofill",if (enabled) "Priva is enabled" else "Choose Priva in Android Settings") {
+            Option(Icons.Outlined.Key,"Autofill",if (enabled) "Priva is enabled" else "Choose Priva for sign-in forms") {
                 open(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE)
             }
             if (Build.VERSION.SDK_INT >= 35) {
                 HorizontalDivider()
-                Option(Icons.Outlined.Shield,"Credential Manager","Manage password providers") {
+                Option(Icons.Outlined.Shield,"Credential Manager","Choose Priva for Android’s password picker") {
                     open(Settings.ACTION_CREDENTIAL_PROVIDER)
                 }
             }
         }
         Gap()
         Note("Opening Android Settings locks your vault.")
-        Heading("Use a saved password")
-        Text("Choose Unlock Priva in a supported sign-in form. Verify with biometrics or your vault passphrase, then choose an account.")
-        Heading("Match the destination")
-        Text("In a password entry, link the installed app or add the exact HTTPS sign-in URL under Website and notes. Priva checks the app’s signing certificate or the website reported by Chrome.")
-        Gap()
-        Note("If you use Chrome, choose another autofill service in Chrome’s Autofill settings and restart Chrome. Embedded browsers and unverified sites are blocked.")
+        Heading("Set up a password")
+        Text("Edit a password entry. Under Autofill, link an installed app or enter the HTTPS website where you sign in. You can use both.")
+        Heading("Use Chrome")
+        Text("In Chrome’s Autofill settings, choose Autofill using another service and restart Chrome.")
+        Gap(8)
+        Note("Priva matches only the exact website you enter. Other subdomains and embedded browsers are blocked.")
+        Heading("Fill a password")
+        Text("Choose Unlock Priva on a supported form. Verify with biometrics or your vault passphrase, then choose an account.")
         Heading("Save or update")
-        Text("After signing in, choose Priva when Android offers to save. Unlock and review the destination and username before confirming.")
-    }
-}
-
-@Composable internal fun AppBinding(pin: String?, bind: (String?) -> Unit) {
-    val context = LocalContext.current
-    val session = vm
-    var expanded by remember { mutableStateOf(false) }
-    if (pin != null) {
-        Note("Linked app")
-        Text(pin.substringBefore('/'),style = type.titleMedium)
-        TextButton(onClick = { bind(null) }) { Text("Unlink app") }
-    } else if (!expanded) {
-        TextButton(onClick = { session.hide(); expanded = true }) {
-            Icon(Icons.Outlined.Key,null)
-            Spacer(Modifier.width(8.dp))
-            Text("Link app for autofill")
-        }
-    } else {
-        val apps by produceState<List<Pair<String,String>>?>(null) {
-            value = withContext(Dispatchers.IO) {
-                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                context.packageManager.queryIntentActivities(intent,PackageManager.ResolveInfoFlags.of(0))
-                    .distinctBy { it.activityInfo.packageName }
-                    .filterNot { it.activityInfo.packageName in setOf(context.packageName,CHROME) }
-                    .map { app ->
-                        val name = runCatching { app.loadLabel(context.packageManager).toString() }.getOrNull()
-                        app.activityInfo.packageName to (name?.takeIf { it.length <= 60 && safeIdentifier(it) } ?: "Android app")
-                    }.sortedBy { it.second.lowercase() }
-            }
-        }
-        var query by remember { mutableStateOf("") }
-        Note("Choose only an app you trust. Check the package name before saving.")
-        Gap()
-        Field("Find app or package",query) { query = it }
-        Gap()
-        val filtered = apps.orEmpty().filter { it.first.contains(query,true) || it.second.contains(query,true) }
-        if (apps == null) LinearProgressIndicator()
-        else if (filtered.isEmpty()) Note("No installed app matches.")
-        else Panel {
-            filtered.take(6).forEach { (pkg,name) ->
-                Option(Icons.Outlined.Key,name,pkg) {
-                    val selected = context.installedPin(pkg)
-                    if (selected == null) session.error("Couldn’t verify this app.")
-                    else { bind(selected); expanded = false }
-                }
-            }
-        }
-        if (filtered.size > 6) Note("Showing 6 of ${filtered.size}. Type more to narrow the list.")
-        TextButton(onClick = { expanded = false }) { Text("Cancel linking") }
+        Text("When Android offers to save, choose Priva. Check the app or website and username before confirming.")
     }
 }

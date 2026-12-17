@@ -12,6 +12,20 @@ class PasswordPolicyTest {
     private val login = Submitted("demo@example.test","synthetic")
     private val record = app.saving(login,null).copy(favorite = true,notes = "preserve",label = "Work")
 
+    @Test fun catalogSuggestionsDoNotGrantAccess() {
+        assertFalse("custom" in loginSuggestions)
+        for ((id,website) in loginSuggestions) {
+            val service = Catalog.all.getValue(id)
+            val entry = record.copy(serviceId = id,serviceName = service.name,appPin = null)
+            val host = requireNotNull(httpsOrigin(website))
+            val target = requireNotNull(Destination.verified(chrome,host))
+            assertFalse(target.accepts(entry))
+            assertTrue(target.accepts(entry.copy(website = website)))
+            assertFalse(target.accepts(entry.copy(website = website,signIn = SignIn.Identity,password = "")))
+            assertFalse(target.accepts(entry.copy(website = "http://" + host.removePrefix("https://"))))
+        }
+    }
+
     @Test fun browserTextInputs() {
         val plain = mapOf("type" to "text","name" to "username","id" to "username-field")
         assertTrue(webUsername(plain,null,listOf("")))

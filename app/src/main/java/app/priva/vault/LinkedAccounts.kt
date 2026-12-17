@@ -1,14 +1,25 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package app.priva.vault
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import app.priva.vault.icons.Key
+import app.priva.vault.icons.Layers
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,48 +42,100 @@ internal val Record.identityName: String
     }
 }
 
-@Composable internal fun SignInFields(
-    draft: Record, provider: Record?, linkedCount: Int, check: Boolean,
-    choose: () -> Unit, update: (Record) -> Unit
+@Composable private fun MethodRow(method: SignIn, current: Boolean, expanded: Boolean, click: () -> Unit) {
+    val title = when (method) {
+        SignIn.Password -> "Password"
+        SignIn.Provider -> "Sign in with another account"
+        SignIn.Identity -> "Identity only"
+    }
+    val hint = when (method) {
+        SignIn.Password -> "Save a username and password for autofill."
+        SignIn.Provider -> "Use Google, GitHub or another account."
+        SignIn.Identity -> "Remember an email or username without a password."
+    }
+    val icon = when (method) {
+        SignIn.Password -> Icons.Outlined.Key
+        SignIn.Provider -> Icons.Outlined.Layers
+        SignIn.Identity -> Icons.Outlined.Person
+    }
+    val surface = if (current) Modifier.frosted(round).semantics {
+        stateDescription = if (expanded) "Expanded" else "Collapsed"
+    } else Modifier
+    Row(surface.fillMaxWidth().clickable(
+        role = Role.Button,
+        onClickLabel = if (!current) "Choose $title" else if (expanded) "Close sign-in methods" else "Show sign-in methods",
+        onClick = click
+    ).padding(horizontal = 14.dp,vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(40.dp).background(if (current) colors.primary else colors.surfaceContainer,CircleShape),
+            contentAlignment = Alignment.Center) {
+            Icon(if (current && expanded) Icons.Outlined.Check else icon,null,
+                tint = if (current) colors.onPrimary else colors.primary)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title,style = type.titleMedium,color = if (current) colors.onPrimaryContainer else colors.onSurface)
+            Gap(2)
+            Note(hint)
+        }
+        if (current) {
+            val rotation by animateFloatAsState(if (expanded) 180f else 0f,
+                if (ui.appearance.reduced) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),label = "Sign-in arrow")
+            Icon(Icons.Outlined.KeyboardArrowDown,null,Modifier.graphicsLayer { rotationZ = rotation },tint = colors.primary)
+        }
+    }
+}
+
+@Composable private fun MethodSelector(
+    method: SignIn, allowProvider: Boolean, expanded: Boolean, select: (SignIn) -> Unit
 ) {
     val session = vm
-    val linked = draft.signIn == SignIn.Provider
-    val identity = draft.signIn == SignIn.Identity
-    fun method(value: SignIn) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val motion = MaterialTheme.motionScheme
+    val resize = if (ui.appearance.reduced) Modifier else Modifier.animateContentSize(motion.fastSpatialSpec())
+    fun choose(value: SignIn) {
         session.hide()
-        update(draft.copy(signIn = value))
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+        select(value)
     }
-    if (linkedCount == 0) {
-        Heading("How do you sign in?")
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(if (identity) "Identity only" else "Password","Provider").forEachIndexed { i,label ->
-                SegmentedButton(selected = linked == (i == 1),
-                    shape = SegmentedButtonDefaults.itemShape(i,2),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = colors.primaryContainer,activeContentColor = colors.onPrimaryContainer,
-                        activeBorderColor = colors.primary,inactiveContainerColor = colors.surface,
-                        inactiveContentColor = colors.onSurface,inactiveBorderColor = colors.outline),
-                    onClick = {
-                        if (i == 1 && !linked) method(SignIn.Provider)
-                        if (i == 0 && linked) method(SignIn.Password)
-                    },modifier = Modifier.heightIn(min = 50.dp),label = { Text(label) })
+    Panel {
+        Column(resize.fillMaxWidth()) {
+            MethodRow(method,current = true,expanded = expanded) { choose(method) }
+            if (expanded) {
+                for (option in SignIn.entries) {
+                    if (option == method || (option == SignIn.Provider && !allowProvider)) continue
+                    MethodRow(option,current = false,expanded = true) { choose(option) }
+                }
             }
         }
-    } else {
-        Heading("Sign-in identity")
-        Note("Used by $linkedCount " + if (linkedCount == 1) "service." else "services.")
     }
-    Gap(12)
+}
+
+@Composable internal fun SignInFields(
+    draft: Record, provider: Record?, linkedCount: Int, check: Boolean,
+    expanded: Boolean, selectMethod: (SignIn) -> Unit, choose: () -> Unit, update: (Record) -> Unit
+) {
+    val linked = draft.signIn == SignIn.Provider
+    val identity = draft.signIn == SignIn.Identity
+    Heading("How do you sign in?")
+    MethodSelector(draft.signIn,linkedCount == 0,expanded,selectMethod)
+    if (linkedCount > 0) {
+        Gap(8)
+        Note(if (linkedCount == 1) "One service uses this account to sign in."
+             else "$linkedCount services use this account to sign in.")
+    }
+    Gap(14)
     Step(draft.signIn,back = !linked) {
         Column {
             if (linked) {
                 Panel {
-                    if (provider == null) Option(Icons.Outlined.Person,"Choose a provider","Google, GitHub or another account",choose)
+                    if (provider == null) Option(Icons.Outlined.Person,"Choose an account","Select or add the account you use",choose)
                     else AccountLink(provider.service,provider.identityName,provider.identifier,choose)
                 }
                 if (check && provider == null) Problem("Choose the account you sign in with.")
                 Gap()
-                Note("This only updates your sign-in details in Priva.")
+                Note("Priva remembers this choice. You still sign in through the other account.")
                 Gap(14)
             }
             Field(if (linked) "Service username (optional)" else "Email or username",draft.identifier,
@@ -80,16 +143,11 @@ internal val Record.identityName: String
                     "Enter an email or username up to 320 characters." else null) {
                 update(draft.copy(identifier = it))
             }
-            if (!linked) {
+            if (!identity && !linked) {
                 Gap(14)
-                if (!identity) SecretField("Password",draft.password,"password",
+                SecretField("Password",draft.password,"password",
                     if (check && !draft.password.validSecret()) "Enter 1–16,384 UTF-8 bytes." else null,true) {
                     update(draft.copy(password = it))
-                }
-                if (identity || draft.service in Catalog.providers || linkedCount > 0 || draft.serviceId == "custom") {
-                    TextButton(onClick = { method(if (identity) SignIn.Password else SignIn.Identity) }) {
-                        Text(if (identity) "Add password" else "Save identity without a password")
-                    }
                 }
             }
         }
@@ -160,7 +218,7 @@ internal val Record.identityName: String
                 Field("Email or username",email,issue = if (check && !identity.identifier.validText(320))
                     "Enter an email or username up to 320 characters." else null) { email = it }
                 Gap(12)
-                Field("Identity label (optional)",label,issue = if (check && identity.label?.validText(60) == false)
+                Field("Account nickname (optional)",label,placeholder = "Personal, Work, Business…",issue = if (check && identity.label?.validText(60) == false)
                     "Use up to 60 characters." else null) { label = it }
                 Gap(16)
                 if (existing != null) {
@@ -168,7 +226,7 @@ internal val Record.identityName: String
                     Gap()
                     Panel { AccountLink(existing.service,existing.identityName,existing.identifier) { select(existing) } }
                 } else {
-                    Note("Priva will save this identity with the service. You can add a password later.")
+                    Note("Priva will save this identity with the service. Choose Password later to store a password.")
                     Gap(20)
                     Primary("Use this identity") {
                         check = true

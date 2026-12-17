@@ -144,8 +144,9 @@ val dark @Composable get() = colors.background.luminance() < .4
     }
 }
 @Composable fun Field(label: String, value: String, modifier: Modifier = Modifier,
-                      issue: String? = null, single: Boolean = true, change: (String) -> Unit) {
+                      issue: String? = null, single: Boolean = true, placeholder: String? = null, change: (String) -> Unit) {
     OutlinedTextField(value,change,modifier.fillMaxWidth(), label = { Text(label) },singleLine = single,
+        placeholder = placeholder?.let { { Text(it) } },
         isError = issue != null,shape = round,keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
             platformImeOptions = PlatformImeOptions(privateImeOptions = "noPersonalizedLearning")),
         colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = colors.surface,focusedContainerColor = colors.surface,

@@ -57,7 +57,11 @@ class DeviceTest {
         }
         rule.waitForIdle()
     }
-    private fun tap(text: String) = rule.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+    private fun tap(text: String) {
+        val button = rule.onNode(hasText(text) and hasClickAction())
+        if (!button.isDisplayed()) button.performScrollTo()
+        button.performClick()
+    }
     // Only called on this test's synthetic installation. Never changes FLAG_SECURE.
     private fun render(name: String, height: Int? = null) {
         rule.waitForIdle()
@@ -137,7 +141,7 @@ class DeviceTest {
         rule.onNodeWithContentDescription("Add").performClick()
         rule.onNodeWithText("Account").performClick()
         rule.onNodeWithText("Google").performClick()
-        rule.onNodeWithText("Account label (optional)").performTextInput("Personal")
+        rule.onNodeWithText("Account nickname (optional)").performTextInput("Personal")
         rule.onNodeWithText("Email or username").performTextInput("a@example.test")
         typeSecrets("synthetic-example")
         tap("Save")

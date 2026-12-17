@@ -4,8 +4,8 @@
 
 Open **Settings → Autofill & passwords** and choose Priva in Android’s provider settings. Check both Autofill and Credential Manager. In Chrome 158 choose **Settings → Autofill and passwords → Autofill settings → Autofill using another service**, then restart Chrome when prompted.
 
-- For an existing password, edit the account and use **Link app for autofill**. Confirm the exact installed package before saving. Only link an app you trust. To remove access, unlink it and save changes.
-- For Chrome, add the full HTTPS login URL under **Website and notes**. Use the login host, including the subdomain. Priva doesn’t infer a website from an app or service name.
+- For an existing password, edit the account and use **Autofill → Link an app**. Confirm the exact installed package before saving. Only link an app you trust. To remove access, unlink it and save changes.
+- For Chrome, add the full HTTPS login URL in **Website** under **Autofill**. Use the login host, including the subdomain. Priva doesn’t infer a website from an app or service name.
 - Choose **Unlock Priva**, use a strong biometric or your vault passphrase and pick a matching account. Cancel to return without sharing a password. If no record matches, sign in manually and accept the system’s save prompt when available.
 - Android decides when to offer saving. Review the destination and username in Priva before saving or updating. Updating a password changes it for every destination explicitly linked to that entry. It does not change the password on the server.
 

@@ -137,7 +137,9 @@ class FlowTest {
         click(if (name == "Lending desk") "Use “Lending desk”" else name)
     }
     private fun save() {
-        rule.onNode(hasText("Save") and hasClickAction()).performScrollTo().performClick()
+        val button = rule.onNode(hasText("Save") and hasClickAction())
+        if (!button.isDisplayed()) button.performScrollTo()
+        button.performClick()
         ready()
     }
     @Test fun authorization() {
@@ -176,7 +178,7 @@ class FlowTest {
         val items = samples().take(4)
         for (item in items) {
             startItem("Account",item.title)
-            field("Account label (optional)",item.label!!)
+            field("Account nickname (optional)",item.label!!)
             field("Email or username",item.identifier)
             secret(item.password)
             save()
@@ -210,7 +212,7 @@ class FlowTest {
         trace.assertContinuous()
         assertEquals(original,records.first())
         icon("Edit")
-        field("Account label (optional)","Updated")
+        field("Account nickname (optional)","Updated")
         secret("updated sample")
         click("Save changes")
         ready()

@@ -2,11 +2,11 @@
 
 ## Record a sign-in
 
-1. Choose **Add → Account**, select a service such as Render, then choose **Provider**.
-2. Tap **Choose a provider** and select an existing account by email or username. To add an identity, choose a provider under **Add an identity** or type a custom provider name into search.
-3. Enter an optional service username, label, website or notes. Save the service. A new identity is saved in the same transaction and can be reused for other services.
+1. Choose **Add → Account**, select a service such as Render, then choose **Sign in with another account**.
+2. Tap **Choose an account** and select an existing account by email or username. To add an identity, choose a provider under **Add an identity** or type a custom provider name into search.
+3. Enter an optional service username, nickname, website or notes. Save the service. A new identity is saved in the same transaction and can be reused for other services.
 
-Search for the service to see the exact sign-in identity. Search by provider, identity label or email to find connected services. Favorites have a provider badge. Open **View Google account** on Render to see all services recorded for that specific Google identity. **Link another service** starts a new entry with the provider selected. For an existing service, edit its sign-in method.
+Search for the service to see the exact sign-in identity. Search by provider, nickname or email to find connected services. Favorites have a provider badge. Open **View Google account** on Render to see all services recorded for that specific Google identity. **Link another service** starts a new entry with the provider selected. For an existing service, edit its sign-in method.
 
 Each service has one primary method. An identity can have a saved password or just an identifier. A service that relies on another identity cannot itself be a provider. Priva works offline and records the links you enter. Editing these entries has no effect on a provider's website or its actual permissions.
 

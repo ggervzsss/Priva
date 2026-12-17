@@ -130,6 +130,14 @@ class HomeTest {
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Library member 2"))
         rule.onNodeWithText("Library member 2").assertIsDisplayed()
         rule.onNodeWithText("Add account").performClick()
+        rule.onNodeWithContentDescription("Customize title").performClick()
         rule.onNode(hasText("Title") and hasSetTextAction()).assertTextContains(custom)
+        render("editorDouble")
+        rule.onNode(hasStateDescription("Collapsed") and hasText("Password")).performScrollTo().performClick()
+        rule.onNodeWithText("Identity only").performScrollTo().assertIsDisplayed()
+        render("methodsDouble")
+        rule.onNodeWithText("Identity only").performClick()
+        rule.onNode(hasStateDescription("Collapsed") and hasText("Identity only")).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Save").performScrollTo().assertIsDisplayed()
     }
 }

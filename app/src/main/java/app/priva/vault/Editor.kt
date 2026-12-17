@@ -93,7 +93,9 @@ private val environments = listOf("Development","Test","Staging","Production")
     var picker by remember { mutableStateOf(first.serviceId.isEmpty()) }
     var choosingProvider by remember { mutableStateOf(false) }
     var pendingIdentity by remember { mutableStateOf<Record?>(null) }
-    var details by remember { mutableStateOf(first.website != null || first.notes != null || first.appPin != null) }
+    var methodsOpen by remember { mutableStateOf(false) }
+    var choosingApp by remember { mutableStateOf(false) }
+    var editTitle by remember { mutableStateOf(first.title != first.serviceName) }
     var custom by remember { mutableStateOf(first.environment.isNotEmpty() && first.environment !in environments) }
     var check by remember { mutableStateOf(false) }
     var focus by remember { mutableIntStateOf(-1) }
@@ -119,6 +121,8 @@ private val environments = listOf("Development","Test","Staging","Production")
     fun leave() {
         session.hide()
         when {
+            methodsOpen -> methodsOpen = false
+            choosingApp -> choosingApp = false
             choosingProvider -> choosingProvider = false
             picker && draft.serviceId.isNotEmpty() -> picker = false
             first != draft -> ask(ConfirmationDialog("Discard changes?","Your unsaved changes will be lost.",
@@ -137,6 +141,7 @@ private val environments = listOf("Development","Test","Staging","Production")
         val changeIdentity = linkedCount > 0 && existing?.identifier != candidate.identifier
         val warning = buildList {
             if (remove) add("Saving will remove the stored password for ${first.title} from Priva. This won’t change your sign-in on the service.")
+            if (remove && first.appPin != null) add("This will also unlink the Android app.")
             if (changeIdentity) add("This updates the identity shown for $linkedCount linked " +
                 if (linkedCount == 1) "service." else "services.")
             if (match != null) add(match.title + " / " + match.summary + " already exists. Saving another keeps both items.")
@@ -149,8 +154,19 @@ private val environments = listOf("Development","Test","Staging","Production")
             else -> save()
         }
     }
-    Step(picker to choosingProvider,back = picker) {
-        if (choosingProvider) ProviderPicker(records,first.id,::leave) { selected ->
+    val saveText = if (existing == null) "Save" else "Save changes"
+    fun submit() {
+        session.hide()
+        methodsOpen = false
+        check = true
+        if (runCatching { candidate.validate() }.isSuccess) review()
+    }
+    Step(Triple(picker,choosingProvider,choosingApp),back = !picker && !choosingApp && !choosingProvider) {
+        if (choosingApp) AppPicker(::leave,ask) { pin ->
+            draft = draft.copy(appPin = pin)
+            choosingApp = false
+        }
+        else if (choosingProvider) ProviderPicker(records,first.id,::leave) { selected ->
             pendingIdentity = selected.takeUnless { item -> records.any { it.id == item.id } }
             draft = draft.copy(providerId = selected.id)
             choosingProvider = false
@@ -168,10 +184,14 @@ private val environments = listOf("Development","Test","Staging","Production")
                 existing == null -> "New account"
                 else -> "Edit account"
             }
-            Top(title,::leave)
+            Top(title,::leave) {
+                if (!dev && !editTitle) Action(Icons.Outlined.Edit,"Customize title") { methodsOpen = false; editTitle = true }
+            }
+            val docked = !dev && LocalWindowInfo.current.containerSize.height >= with(LocalDensity.current) { 540.dp.roundToPx() } &&
+                LocalDensity.current.fontScale <= 1.5f && !WindowInsets.isImeVisible
             Column(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth().verticalScroll(scroll).padding(edge)) {
                 Box(Modifier.fillMaxWidth().frosted(RoundedCornerShape(24.dp))) {
-                    Row(Modifier.fillMaxWidth().clickable(enabled = linkedCount == 0) { session.hide(); picker = true }.padding(14.dp),
+                    Row(Modifier.fillMaxWidth().clickable(enabled = linkedCount == 0) { session.hide(); methodsOpen = false; picker = true }.padding(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         ServiceMedallion(draft.service,56.dp)
                         Column(Modifier.weight(1f)) { Note("Service"); Text(draft.serviceName,style = type.titleMedium) }
@@ -179,11 +199,13 @@ private val environments = listOf("Development","Test","Staging","Production")
                     }
                 }
                 Gap(14)
-                val field = if (dev) "Project" else "Title"
-                Field(field,draft.title,issue = if (check && !draft.title.validText(100)) "Enter 1–100 characters." else null) {
-                    draft = draft.copy(title = it)
+                if (dev || editTitle) {
+                    Field(if (dev) "Project" else "Title",draft.title,
+                        issue = if (check && !draft.title.validText(100)) "Enter 1–100 characters." else null) {
+                        draft = draft.copy(title = it)
+                    }
+                    Gap(10)
                 }
-                Gap(10)
                 if (dev) {
                     Heading("Environment")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -234,43 +256,29 @@ private val environments = listOf("Development","Test","Staging","Production")
                         draft = draft.copy(variables = draft.variables + Variable())
                     }) { Icon(Icons.Outlined.Add,null); Text("Add variable") }
                 } else {
-                    Field("Account label (optional)",draft.label.orEmpty(),
+                    Field("Account nickname (optional)",draft.label.orEmpty(),placeholder = "Personal, Work, Business…",
                         issue = if (check && draft.label?.validText(60) == false) "Enter up to 60 characters or leave blank." else null) {
                         draft = draft.copy(label = it.ifEmpty { null })
                     }
-                    SignInFields(draft,provider,linkedCount,check,
-                        choose = { session.hide(); choosingProvider = true },update = { draft = it })
-                    Gap(8)
-                    if (!details) TextButton(onClick = { details = true }) {
-                        Icon(Icons.Outlined.Add,null)
-                        Text("Website and notes")
-                    } else {
-                        Field("Website (optional)",draft.website.orEmpty(),
-                            issue = if (check && draft.website?.validText(512) == false) "Use up to 512 characters." else null) {
-                            draft = draft.copy(website = it.ifEmpty { null })
-                        }
-                        if (draft.signIn == SignIn.Password) {
-                            val origin = httpsOrigin(draft.website)
-                            Gap(6)
-                            Note(if (origin != null) "Autofill on $origin" else "For web autofill, enter the exact HTTPS sign-in URL.")
-                        }
-                        Gap(10)
-                        Field("Notes (optional)",draft.notes.orEmpty(),single = false,
-                            issue = if (check && draft.notes?.validText(2000) == false) "Use up to 2,000 characters." else null) {
-                            draft = draft.copy(notes = it.ifEmpty { null })
-                        }
-                    }
-                    if (draft.signIn == SignIn.Password) {
-                        Gap()
-                        AppBinding(draft.appPin) { draft = draft.copy(appPin = it) }
-                    }
+                    SignInFields(draft,provider,linkedCount,check,methodsOpen,
+                        selectMethod = { method ->
+                            methodsOpen = !methodsOpen && method == draft.signIn
+                            if (method != draft.signIn) draft = draft.copy(signIn = method)
+                        },
+                        choose = { session.hide(); methodsOpen = false; choosingProvider = true },update = { draft = it })
+                    AccountDetails(draft,check,pickApp = { session.hide(); methodsOpen = false; choosingApp = true }) { draft = it }
                 }
-                Gap(24)
-                if (check && runCatching { candidate.validate() }.isFailure) Problem("Check the highlighted fields above.")
-                Primary(if (existing == null) "Save" else "Save changes") {
-                    session.hide()
-                    check = true
-                    if (runCatching { candidate.validate() }.isSuccess) review()
+                if (!docked) {
+                    Gap(24)
+                    if (check && runCatching { candidate.validate() }.isFailure) Problem("Check the highlighted fields above.")
+                    Primary(saveText,action = ::submit)
+                }
+            }
+            if (docked) {
+                Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()
+                    .padding(horizontal = 16.dp,vertical = 10.dp).dockGlass().padding(10.dp)) {
+                    if (check && runCatching { candidate.validate() }.isFailure) Problem("Check the highlighted fields.")
+                    Primary(saveText,action = ::submit)
                 }
             }
         }
