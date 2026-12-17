@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HardeningTest {
+    @Test fun parserRejectsOversizedPlainAndEscapedFieldNames() {
+        for (unit in listOf("a","\\u0061","界")) {
+            for (size in listOf(33,65536)) {
+                val bytes = """{"${unit.repeat(size)}":1}""".toByteArray()
+                assertThrows(Exception::class.java) { Json.parse(bytes) }
+            }
+        }
+    }
+
     @Test fun envelopeRejectsCollectionsAndRecursiveObjects() {
         for (input in listOf("""{"records":[]}""","""{"":{}}""","""{"variables":[]}""",
             """{"wrapper":{"wrapper":{}}}""","""{"kdf":{"cipher":{}}}""",

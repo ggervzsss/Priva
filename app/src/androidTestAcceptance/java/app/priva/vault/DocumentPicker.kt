@@ -17,7 +17,11 @@ internal fun selectFixture(automation: UiAutomation, returned: () -> Boolean) {
         node.getBoundsInScreen(bounds)
         check(!bounds.isEmpty)
         val cmd = "input tap " + bounds.centerX() + " " + bounds.centerY()
-        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(cmd)).use { it.readBytes() }
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(cmd)).use { input ->
+            val buffer = ByteArray(1024)
+            while (input.read(buffer) != -1) { // Wait for the shell command to finish.
+            }
+        }
         Thread.sleep(1300)
     }
     val until = SystemClock.elapsedRealtime() + 90000

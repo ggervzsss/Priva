@@ -28,7 +28,11 @@ class ReleaseTest {
         check(InstrumentationRegistry.getArguments().getString("disposable") == "yes")
     }
     private fun shell(cmd: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(cmd)).use { it.readBytes() }
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(cmd)).use { input ->
+            val buffer = ByteArray(1024)
+            while (input.read(buffer) != -1) { // Wait for the shell command to finish.
+            }
+        }
     }
     private fun tree(root: Node): Sequence<Node> = sequence {
         yield(root)

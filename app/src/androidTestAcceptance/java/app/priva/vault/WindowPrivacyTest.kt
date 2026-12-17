@@ -8,7 +8,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -65,7 +65,7 @@ class WindowPrivacyTest {
     private fun tap(label: String) {
         rule.runOnIdle { rule.activity.onUserInteraction() }
         rule.onNode(hasText(label) and hasClickAction() and !hasSetTextAction())
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { it() }
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { assertTrue(it()) }
         action {}
     }
 
@@ -476,7 +476,7 @@ class WindowPrivacyTest {
         val shown = rule.onNodeWithContentDescription("Hide generated password")
         shown.assertIsDisplayed()
         rule.onNodeWithContentDescription("Password length")
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(22f) }
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { assertTrue(it(22f)) }
         rule.onNodeWithText("22 characters").assertExists()
         shown.assertIsDisplayed()
         icon("Decrease length")

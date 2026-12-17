@@ -20,7 +20,7 @@ For a new published update, increase `versionCode` and set `versionName` in `def
 
 ## Another Linux workstation
 
-1. Install JDK 17, Android SDK Platform 36, Build Tools 36.0.0 and the project's Android build dependencies. Use `~/Android/Sdk`, configure `ANDROID_HOME`, or set `sdk.dir` in local.properties. Use Bash, unzip, binutils, curl and system Python 3 with PyGObject and libsecret (`python3-gi` and `gir1.2-secret-1` on Ubuntu). Use an active desktop Secret Service session.
+1. Install JDK 17, Android SDK Platform 37.1, Build Tools 36.0.0 and the project's Android build dependencies. Use `~/Android/Sdk`, configure `ANDROID_HOME`, or set `sdk.dir` in local.properties. Use Bash, unzip, binutils, curl and system Python 3 with PyGObject and libsecret (`python3-gi` and `gir1.2-secret-1` on Ubuntu). Use an active desktop Secret Service session.
 2. Restore the original encrypted PKCS#12 keystore from your protected backup to the path above. The signing directory and file must belong to your account with modes 700 and 600 respectively. Restore its password separately into the desktop keyring with the schema and attributes above. Never put the password in a command argument, environment variable or project file.
 3. Run `verification/stable/sign.py --check-key` to verify the local identity without building. Missing credentials or a certificate mismatch stop signing. The helper never creates a replacement identity. It uses an anonymous file descriptor for password transfer to the signing tools.
 

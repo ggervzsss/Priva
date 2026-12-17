@@ -1,6 +1,8 @@
-# Priva 1.4.3
+# Priva 1.4.4
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
+
+Version 1.4.4 (17) records each passphrase attempt before checking it so an interruption cannot erase a guess. If Android cannot confirm a write, Priva asks you to check storage and retry. The [maintenance update](verification/maintenance/README.md) also updates the backup parser, Android libraries and build tools. Existing vaults and backups keep their encryption and file formats.
 
 Version 1.4.3 (16) keeps the locked screen visible behind the fingerprint prompt. Priva removes the passphrase input during authentication. Choose **Use passphrase** to return to your masked draft. Authentication guidance stays beside the relevant control. [Unlock checks](verification/unlock/README.md) cover the handoff and feedback.
 
@@ -34,7 +36,7 @@ Install **`app/build/outputs/signed/release/Priva.apk`** after Gradle reports su
 
 Use `./gradlew bundleRelease` for `app/build/outputs/signed/release/Priva.aab`, or `./gradlew assembleRelease bundleRelease lintRelease` for both artifacts and lint. Each build replaces its own verified output. The separate `apk/release/` and `bundle/release/` directories contain unsigned Gradle inputs. The build does not install, archive or publish anything.
 
-On another computer, see [signing setup and recovery](verification/stable/SIGNING.md). A clone contains the public certificate. The private signing key and password stay on the authorized account. For a development build with its own application ID (`app.priva.vault.debug`), use JDK 17, Android SDK 36 and the checked-in Gradle wrapper.
+On another computer, see [signing setup and recovery](verification/stable/SIGNING.md). A clone contains the public certificate. The private signing key and password stay on the authorized account. For a development build with its own application ID (`app.priva.vault.debug`), use JDK 17, Android SDK Platform 37.1, Build Tools 36.0.0 and the checked-in Gradle wrapper. The app targets Android 16 (API 36).
 
 ```sh
 ./gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest

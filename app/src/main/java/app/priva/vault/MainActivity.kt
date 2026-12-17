@@ -48,6 +48,7 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.updateTransition
 import androidx.navigation.NavController
 import androidx.core.view.WindowCompat
+import androidx.core.view.isVisible
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -147,7 +148,7 @@ abstract class SecureActivity : ComponentActivity() {
     }
     private fun showIfActive(focused: Boolean = hasWindowFocus()) {
         if (!::cover.isInitialized) return
-        if (cover.visibility == View.VISIBLE) session.checkExpiry()
+        if (cover.isVisible) session.checkExpiry()
         val current = session.now
         if (drawnGeneration != current.generation ||
             !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
@@ -346,7 +347,7 @@ abstract class SecureActivity : ComponentActivity() {
         else nav.navigate("detail/$id")
     }
     LaunchedEffect(Unit) { if (startId != null && nav.currentDestination?.route == "home") go("detail/$startId") }
-    val wide = LocalConfiguration.current.screenWidthDp >= 840
+    val wide = LocalWindowInfo.current.containerDpSize.width >= 840.dp
     val results = remember(v.records,query,filter) {
         val q = query.trim().lowercase()
         v.records.filter { session.matches(it,q) && when (filter) {

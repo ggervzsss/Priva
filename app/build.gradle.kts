@@ -1,19 +1,21 @@
 import com.android.build.api.artifact.SingleArtifact
 
+buildscript { dependencies { classpath(libs.kgp) } }
+
 plugins {
     alias(libs.plugins.android)
-    alias(libs.plugins.kotlin)
     alias(libs.plugins.compose)
 }
 android {
     namespace = "app.priva.vault"
-    compileSdk = 36
+    // Compose requires the 37.1 compilation stubs. Keep Android 16 runtime behavior.
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "app.priva.vault"
         minSdk = 33
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.4.3"
+        versionCode = 17
+        versionName = "1.4.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -68,6 +70,12 @@ dependencies {
     implementation(libs.icons)
     implementation(libs.activity)
     implementation(libs.credentials)
+    constraints {
+        implementation("androidx.fragment:fragment") {
+            version { require("1.5.4") }
+            because("Match AppCompat’s runtime minimum on the compile classpath for Activity Result support")
+        }
+    }
     // Manifest merge rules reference these classes directly. Keep them visible to release lint.
     implementation(libs.startup)
     implementation(libs.profileinstaller)

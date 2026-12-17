@@ -1,6 +1,7 @@
 package app.priva.vault
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.SystemClock.elapsedRealtime
 import android.provider.Settings
@@ -10,6 +11,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.security.MessageDigest
+
+internal class AttemptStorageFailure : Exception()
+
+// Always called under the repository mutex on Dispatchers.IO. The KTX edit
+// helper discards the commit result, which is required before checking a guess.
+private fun SharedPreferences.Editor.persistAttemptState() {
+    if (!commit()) throw AttemptStorageFailure()
+}
 
 class Opened(val vault: Vault, val key: Key) : AutoCloseable {
     override fun close() = key.close()
@@ -50,12 +59,15 @@ class VaultRepository(
             else prefs.getLong("until",0) - System.currentTimeMillis()
         return left.coerceIn(0,300000)
     }
-    private fun failure() {
-        val n = (prefs.getInt("count",0)+1).coerceAtMost(9)
+    private fun reserveAttempt() {
+        val n = prefs.getInt("count",0).coerceIn(0,8) + 1
         val delay = if (n < 5) 0L else minOf(300000L,30000L shl (n-5))
-        prefs.edit().putInt("count",n).putInt("boot",boot)
-            .putLong("elapsedUntil",elapsedRealtime()+delay)
-            .putLong("until",System.currentTimeMillis()+delay).commit()
+        prefs.edit().apply {
+            putInt("count",n)
+            putInt("boot",boot)
+            putLong("elapsedUntil",elapsedRealtime()+delay)
+            putLong("until",System.currentTimeMillis()+delay)
+        }.persistAttemptState()
     }
     private fun read() = atomic.openRead().use { Json.parse(it.bounded()) }
     private suspend fun <T> transaction(block: suspend () -> T): T =
@@ -89,10 +101,12 @@ class VaultRepository(
     suspend fun unlock(pass: String): Opened = opening {
         require(remaining() == 0L)
         val o = read()
-        val key = try { crypto.unlock(o,pass) } catch (e: Exception) { failure(); throw e }
+        // A process death during derivation must not grant another free guess.
+        reserveAttempt()
+        val key = crypto.unlock(o,pass)
         try {
             val v = crypto.decrypt(o,key)
-            prefs.edit().clear().commit()
+            prefs.edit().clear().persistAttemptState()
             Opened(v,key)
         } catch (t: Throwable) { key.close(); throw t }
     }

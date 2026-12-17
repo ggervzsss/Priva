@@ -1,5 +1,7 @@
 package app.priva.vault
 
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import android.os.SystemClock.elapsedRealtimeNanos
 import android.os.Build
 import android.util.Log
@@ -37,6 +39,22 @@ class AcceptanceTest {
     }
     private val repo = VaultRepository(context,LocalFiles(context))
     private val cache = context.cacheDir
+
+    // Run after #outbound on the previous app version and an in-place QA upgrade.
+    @Test fun upgrade() = runBlocking {
+        val previous = File(cache,"outgoing.priva.json").readBytes()
+        val expected = Vault(samples())
+        val vault = File(context.noBackupFilesDir,"vault.v1")
+        val bytes = vault.readBytes()
+        repo.unlock(TEST_KEY).use {
+            assertEquals(expected,it.vault)
+            assertArrayEquals(bytes,vault.readBytes())
+            assertEquals(expected.records,Crypto().restore(previous,PORTABLE_KEY).records)
+            val updated = expected.changed(expected.records.reversed())
+            repo.replace(expected,updated,it.key)
+        }
+        repo.unlock(TEST_KEY).use { assertEquals(expected.records.reversed(),it.vault.records) }
+    }
 
     @Test fun forward() = runBlocking {
         check(!repo.exists())
@@ -138,6 +156,53 @@ class AcceptanceTest {
             assertTrue(runCatching { repo.replace(v,next,open.key) }.isFailure)
         }
         repo.unlock("new synthetic passphrase").use { assertEquals(v,it.vault) }
+    }
+
+    @Test fun attemptWriteFailures() = runBlocking {
+        val expected = Vault(samples())
+        repo.create(expected,TEST_KEY).close()
+        val file = File(context.noBackupFilesDir,"vault.v1")
+        val original = file.readBytes()
+        val prefs = context.getSharedPreferences("attempts",0)
+        var writes = 0
+        var rejectAt = 1
+        val faulty = object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
+                if (name != "attempts") return super.getSharedPreferences(name,mode)
+                return object : SharedPreferences by prefs {
+                    override fun edit(): SharedPreferences.Editor {
+                        val editor = prefs.edit()
+                        return object : SharedPreferences.Editor by editor {
+                            override fun clear(): SharedPreferences.Editor {
+                                editor.clear()
+                                return this
+                            }
+                            override fun commit() = ++writes != rejectAt && editor.commit()
+                        }
+                    }
+                }
+            }
+        }
+        var checks = 0
+        val crypto = Crypto(Kdf { pass,salt ->
+            checks++
+            assertEquals(1,prefs.getInt("count",0))
+            Argon.derive(pass,salt)
+        })
+        val failing = VaultRepository(faulty,LocalFiles(context),crypto)
+        suspend fun blocked() {
+            val failure = runCatching { failing.unlock(TEST_KEY).close() }.exceptionOrNull()
+            assertTrue(failure is AttemptStorageFailure)
+            assertArrayEquals(original,file.readBytes())
+        }
+        blocked()
+        assertEquals(0,checks)
+        rejectAt = 3
+        blocked()
+        assertEquals(1,checks)
+        assertEquals(1,prefs.getInt("count",0))
+        repo.unlock(TEST_KEY).use { assertEquals(expected,it.vault) }
+        assertTrue(prefs.all.isEmpty())
     }
 
     @Test fun retryClock() = runBlocking {

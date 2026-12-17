@@ -5,6 +5,7 @@ import android.app.Application
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.SystemClock.elapsedRealtime
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
@@ -82,7 +83,14 @@ class Session internal constructor(app: Application, private val copies: Copies)
     val eligible get() = bio.available
     fun remaining() = repo.remaining()
     init {
-        viewModelScope.launch { runCatching { repo.cleanup() } }
+        viewModelScope.launch {
+            try { repo.cleanup() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                // Pending encrypted exports can be retried on the next start.
+                // A MediaStore outage must not prevent local vault access.
+            }
+        }
         scheduleExpiry()
     }
     private fun scheduleExpiry() {
@@ -143,9 +151,14 @@ class Session internal constructor(app: Application, private val copies: Copies)
     }
 
     fun set(a: Appearance) {
-        prefs.edit().putString("theme",a.theme).putBoolean("dynamic",a.dynamic)
-            .putBoolean("solid",a.solid).putBoolean("reduced",a.reduced).putInt("seconds",a.seconds)
-            .putBoolean("groupAccounts",a.groupAccounts).apply()
+        prefs.edit {
+            putString("theme",a.theme)
+            putBoolean("dynamic",a.dynamic)
+            putBoolean("solid",a.solid)
+            putBoolean("reduced",a.reduced)
+            putInt("seconds",a.seconds)
+            putBoolean("groupAccounts",a.groupAccounts)
+        }
         val reschedule = a.seconds != now.appearance.seconds
         state.value = now.copy(appearance = a)
         if (reschedule) scheduleExpiry()
@@ -177,15 +190,17 @@ class Session internal constructor(app: Application, private val copies: Copies)
         prefs.getInt("generatorLength",PasswordGenerator.DEFAULT),prefs.getString("generatorGroups",null)
     )
     internal fun rememberGenerator(options: GeneratorOptions) {
-        prefs.edit().putInt("generatorLength",options.length)
-            .putString("generatorGroups",options.groups.joinToString(",") { it.name }).apply()
+        prefs.edit {
+            putInt("generatorLength",options.length)
+            putString("generatorGroups",options.groups.joinToString(",") { it.name })
+        }
     }
     fun copy(value: String): Boolean {
         checkExpiry()
         if (key == null) return false
         return try {
             copies.copy(value)
-            prefs.edit().putBoolean("warned",true).apply()
+            prefs.edit { putBoolean("warned",true) }
             error(null)
             true
         } catch (_: Exception) {
@@ -205,7 +220,7 @@ class Session internal constructor(app: Application, private val copies: Copies)
     }
     internal fun declineBiometrics() { state.value = now.copy(offerBio = false) }
     fun dismiss() {
-        if (now.reminder) prefs.edit().putBoolean("reminded",true).apply()
+        if (now.reminder) prefs.edit { putBoolean("reminded",true) }
         state.value = now.copy(notice = null, reminder = false, offerBio = false, error = null)
     }
 
@@ -220,6 +235,7 @@ class Session internal constructor(app: Application, private val copies: Copies)
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 if (generation == now.generation) error(when (e) {
+                    is AttemptStorageFailure -> "Couldn’t save the unlock attempt. Check available storage and try again."
                     is NewerFormat -> "Open this backup with a newer version of Priva."
                     is LimitExceeded -> "The file or vault is too large. Choose fewer items or a smaller file."
                     else -> message

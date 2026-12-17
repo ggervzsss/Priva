@@ -105,7 +105,12 @@ class LocalFiles(
             } catch (_: Exception) { "encrypted backup" }
         } finally {
             // An update can have succeeded before its response was lost.
-            if (!published) runCatching { resolver.delete(uri,pendingOnly()) }
+            if (!published) {
+                try { resolver.delete(uri,pendingOnly()) }
+                catch (_: Exception) {
+                    // Preserve the export error. Startup retries pending rows.
+                }
+            }
         }
     }
 }

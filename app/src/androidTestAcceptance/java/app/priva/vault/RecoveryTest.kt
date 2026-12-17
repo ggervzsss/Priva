@@ -71,6 +71,29 @@ class RecoveryTest {
     }
 
     // Executed only by the two-process QA driver. There is no command receiver in the app.
+    @Test fun interruptUnlock(): Unit = runBlocking {
+        repo.create(initial,TEST_KEY).close()
+        repeat(4) { assertTrue(runCatching { repo.unlock("incorrect test passphrase") }.isFailure) }
+        val interrupted = Crypto(Kdf { _,_ ->
+            marker.writeText("checking")
+            Process.killProcess(Process.myPid())
+            error("Process termination failed")
+        })
+        VaultRepository(context,LocalFiles(context),interrupted).unlock(TEST_KEY).close()
+        fail("Derivation never reached")
+    }
+
+    @Test fun recoverUnlock(): Unit = runBlocking {
+        assertEquals("checking",marker.readText())
+        assertEquals(5,context.getSharedPreferences("attempts",0).getInt("count",0))
+        assertTrue(repo.remaining() in 1..30000)
+        assertTrue(runCatching { repo.unlock(TEST_KEY) }.isFailure)
+        kotlinx.coroutines.delay(repo.remaining()+100)
+        repo.unlock(TEST_KEY).use { assertEquals(initial,it.vault) }
+        assertTrue(context.getSharedPreferences("attempts",0).all.isEmpty())
+        marker.delete()
+    }
+
     @Test fun interrupt(): Unit = runBlocking {
         check(!repo.exists() && !marker.exists() && downloads.rows().isEmpty())
         val name = qaName()

@@ -8,7 +8,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -96,7 +96,7 @@ class FlowTest {
     private fun click(s: String) {
         rule.runOnIdle { rule.activity.onUserInteraction() }
         rule.onNode(hasText(s) and hasClickAction() and !hasSetTextAction())
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { it() }
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { assertTrue(it()) }
     }
     private fun icon(s: String) = rule.onNodeWithContentDescription(s).performClick()
     private fun field(s: String, value: String) =

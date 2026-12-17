@@ -79,11 +79,15 @@ import kotlin.math.roundToInt
                         modifier = Modifier.size(48.dp).semantics { contentDescription = "Increase length" },
                         contentPadding = PaddingValues(0.dp)) { Text("+",style = type.headlineSmall) }
                 }
-                Slider(length.toFloat(),onValueChange = {
+                val lengthSlider = remember {
+                    SliderState(length.toFloat(),steps = PasswordGenerator.MAX - PasswordGenerator.MIN - 1,
+                        trackRange = PasswordGenerator.MIN.toFloat()..PasswordGenerator.MAX.toFloat())
+                }
+                // The step buttons and drag gesture share the same generator options.
+                lengthSlider.value = length.toFloat()
+                Slider(state = lengthSlider,onValueChange = {
                     configure(options.copy(length = it.roundToInt()),save = false)
                 },onValueChangeFinished = { session.rememberGenerator(options) },
-                    valueRange = PasswordGenerator.MIN.toFloat()..PasswordGenerator.MAX.toFloat(),
-                    steps = PasswordGenerator.MAX - PasswordGenerator.MIN - 1,
                     modifier = Modifier.semantics { contentDescription = "Password length"; stateDescription = "$length characters" })
             }
             Heading("Include")

@@ -6,7 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
-import android.content.res.Configuration
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,12 +13,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -81,14 +83,13 @@ class DeviceTest {
         val density = context.resources.displayMetrics.widthPixels / 960f
         val h = (680 * density).toInt()
         rule.runOnUiThread {
-            val config = Configuration(context.resources.configuration).apply {
-                screenWidthDp = 960
-                screenHeightDp = 680
-                orientation = Configuration.ORIENTATION_LANDSCAPE
-            }
             rule.activity.setContent {
                 val state = Ui(true,Appearance("Light"),vault = vault.value)
-                CompositionLocalProvider(LocalConfiguration provides config,
+                val window = object : WindowInfo by LocalWindowInfo.current {
+                    override val containerDpSize = DpSize(960.dp,680.dp)
+                    override val containerSize = IntSize(context.resources.displayMetrics.widthPixels,h)
+                }
+                CompositionLocalProvider(LocalWindowInfo provides window,
                     LocalDensity provides Density(density,scale.value),
                     LocalSession provides testSession,LocalUi provides state) {
                     PrivaTheme(state.appearance) {
@@ -108,7 +109,7 @@ class DeviceTest {
         }
         rule.onNodeWithText("Select an item").assertExists()
         rule.onNodeWithContentDescription("Favorites").performClick()
-        rule.onNodeWithText("Select an item").assertDoesNotExist()
+        rule.onNodeWithText("No item selected").assertExists()
         rule.onNodeWithText("Clear filters").assertExists()
         render("expanded-none",h)
         rule.runOnIdle { scale.value = 2f }

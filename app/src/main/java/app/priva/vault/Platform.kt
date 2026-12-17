@@ -66,7 +66,10 @@ class StrongBiometrics(private val context: Context) : Biometrics {
         // Permanent invalidation, missing alias and a broken wrapper are terminal.
         // Cancellation, lockout and transient provider errors must preserve access.
         file.delete()
-        runCatching { store().deleteEntry(alias) }
+        try { store().deleteEntry(alias) }
+        catch (_: Exception) {
+            // The wrapper is gone. newKey() requires deletion before re-enabling.
+        }
     }
     private fun newKey(): SecretKey {
         disable()

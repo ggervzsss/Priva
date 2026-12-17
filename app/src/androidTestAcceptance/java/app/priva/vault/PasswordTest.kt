@@ -14,7 +14,7 @@ import android.graphics.Canvas
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.credentials.provider.CallingAppInfo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
