@@ -7,6 +7,16 @@ Update `documents/Priva-Changelog.docx` as part of every new Priva release, incl
 - Preserve the document’s formatting and earlier entries. Refresh the opening summary, version range and dates in the header and footer.
 - Render the updated document and check the layout and release details before handing it over.
 
+## Automatic installation on the connected phone
+
+After each Priva app implementation, build and test the release, then automatically install the verified, production-signed APK on the user's connected phone when it is ready. This is standing authorization. Do not ask for routine installation confirmation. Follow any explicit build-only or skip-install instruction for that task. Documentation-only changes do not require a build or installation.
+
+- Use the user's designated phone, currently the Infinix HOT 70 (X6895) running Android 16. Check the live ADB connection, device identity and active Android user. Target the phone explicitly by serial. Never guess between devices or install on an emulator.
+- Verify the APK's application ID (`app.priva.vault`), version, checksum and production signing certificate. For an update, confirm signing compatibility and avoid downgrades. Skip installation if the exact APK is already installed.
+- Preserve the existing vault and passwords. Use an in-place update with `adb -s <serial> install --user 0 -r <signed-apk>`. Never uninstall the official app, clear its data or substitute a debug or QA build. Keep all tests on isolated QA data.
+- Verify the installed version and APK checksum, and confirm the existing app's installation and data directory identifiers were retained. Do not unlock or inspect the personal vault.
+- Report the installation result before the release commit message. If the phone is unavailable, the target is ambiguous or safe installation is blocked, retain the signed APK and describe what prevented installation.
+
 ## Release commit message
 
 After every Priva release, including patches and prereleases, automatically include a detailed, ready-to-copy commit message in the final response. Put it in a single fenced text block. Only create a Git commit if the user explicitly asks.
