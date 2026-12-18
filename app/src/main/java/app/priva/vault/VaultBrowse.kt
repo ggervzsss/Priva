@@ -4,7 +4,10 @@ internal enum class VaultFilter(val label: String, val title: String = label) {
     All("All","Browse"), Accounts("Accounts"), Secrets("Secrets","Developer secrets"), Favorites("Favorites"),
     Work("Work","Accounts & work"), Banking("Banking","Banking & wallets"),
     Social("Social","Social & messaging"), Utilities("Utilities","Utilities & internet"),
-    Shopping("Shopping","Shopping & entertainment"), Tools("Tools","Developer tools"),
+    Shopping("Shopping","Shopping & entertainment"),
+    Education("Education"), Productivity("Productivity","Productivity & development"),
+    Food("Food","Fast food & restaurants"), Government("Government","Government & public services"),
+    Games("Games"), Tools("Tools","Developer tools"),
     Other("Other","Other accounts");
 
     fun accepts(record: Record) = when (this) {
@@ -39,6 +42,11 @@ internal val Record.category: VaultFilter get() = if (dev) VaultFilter.Secrets e
     ServiceCategory.Social -> VaultFilter.Social
     ServiceCategory.Utilities -> VaultFilter.Utilities
     ServiceCategory.Shopping -> VaultFilter.Shopping
+    ServiceCategory.Education -> VaultFilter.Education
+    ServiceCategory.Productivity -> VaultFilter.Productivity
+    ServiceCategory.Food -> VaultFilter.Food
+    ServiceCategory.Government -> VaultFilter.Government
+    ServiceCategory.Games -> VaultFilter.Games
     ServiceCategory.Tools -> VaultFilter.Tools
     ServiceCategory.Custom -> VaultFilter.Other
 }

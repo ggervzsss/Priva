@@ -1,0 +1,6 @@
+<!-- Exact 16 x 16 two-color favicon from account.ely.by -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp" android:height="40dp" android:viewportWidth="16" android:viewportHeight="16">
+    <path android:fillColor="#007E59" android:pathData="M0,0H16V16H0Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M5,3H11V5H7V7H11V9H7V11H11V13H5Z"/>
+</vector>

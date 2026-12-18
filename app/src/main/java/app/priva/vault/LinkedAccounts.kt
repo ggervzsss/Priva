@@ -170,7 +170,12 @@ internal val Record.identityName: String
     val services = remember(saved) {
         (Catalog.providers + saved.map { it.service }).distinctBy { it.name.lowercase() }
     }
-    val visible = services.filter { term in it.search }
+    // An exact catalog name or alias can also introduce a new provider.
+    // Keep the short provider list for an empty query.
+    val visible = remember(services,term) {
+        val known = Catalog.all.values.firstOrNull { term.isNotEmpty() && it.named(term) }
+        (listOfNotNull(known) + services.filter { term in it.search }).distinctBy { it.name.lowercase() }
+    }
     val list = rememberLazyListState()
     LaunchedEffect(query) { list.scrollToItem(0) }
     Step(adding,back = adding == null) {
@@ -190,7 +195,7 @@ internal val Record.identityName: String
                     }
                 }
                 item { Heading("Add an identity") }
-                if (q.isNotEmpty() && services.none { it.name.equals(q,true) }) item {
+                if (q.isNotEmpty() && visible.none { it.named(q) }) item {
                     if (q.validText(80)) Panel {
                         Option(Icons.Outlined.Add,"Use “$q”","Custom provider") { adding = Catalog.custom(q) }
                     } else Problem("Use up to 80 characters for a custom name.")

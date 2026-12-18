@@ -3,37 +3,6 @@ package app.priva.vault
 import java.time.Instant
 import java.util.UUID
 
-enum class ServiceCategory(val title: String) {
-    Work("Accounts and work"),
-    Banking("Banking, wallets and credit"),
-    Social("Social and chat"),
-    Utilities("Utilities and internet"),
-    Shopping("Shopping and entertainment"),
-    Tools("APIs and tools"),
-    Custom("Custom")
-}
-
-data class Service(val id: String, val name: String, val category: ServiceCategory, val aliases: List<String>) {
-    val search = (listOf(name) + aliases).joinToString(" ").lowercase()
-}
-
-object Catalog {
-    private fun group(category: ServiceCategory, entries: String) = entries.split(", ").map { entry ->
-        val parts = entry.split("|")
-        val (id, name) = parts.first().split(":")
-        Service(id, name, category, parts.drop(1))
-    }
-    val accounts = group(ServiceCategory.Work, "google:Google|Gmail, microsoft:Microsoft account|Outlook|Hotmail|Microsoft, github:GitHub, apple:Apple|iCloud, yahoo:Yahoo, linkedin:LinkedIn, gitlab:GitLab") +
-        group(ServiceCategory.Social, "facebook:Facebook, reddit:Reddit, x:X|Twitter, tiktok:TikTok, instagram:Instagram, telegram:Telegram, whatsapp:WhatsApp, messenger:Messenger, discord:Discord") +
-        group(ServiceCategory.Utilities, "meralco:Meralco, primewater:PrimeWater|Prime Water, converge:Converge, pldt:PLDT, globe:Globe") +
-        group(ServiceCategory.Banking, "maribank:MariBank|SeaBank, gotyme:GoTyme Bank|Go Tyme, gcash:GCash|G Cash, cimb:CIMB Bank PH, landbank:LANDBANK|Land Bank, billease:BillEase, maya:Maya|PayMaya, bpi:BPI, bdo:BDO, unionbank:UnionBank|Union Bank") +
-        group(ServiceCategory.Shopping, "shopee:Shopee, lazada:Lazada, netflix:Netflix, spotify:Spotify")
-    val developer = group(ServiceCategory.Tools, "brevo:Brevo|Sendinblue, google-auth:Google Auth|Google OAuth, geoapify:Geoapify, leaflet:Leaflet, supabase:Supabase, render:Render, vercel:Vercel, tidb:TiDB Cloud, railway:Railway, firebase:Firebase, cloudflare:Cloudflare, aws:AWS|Amazon Web Services, stripe:Stripe")
-    val all = (accounts + developer).associateBy { it.id }
-    val providers = listOf("google","github","apple","microsoft","facebook","discord","gitlab","x").map(all::getValue)
-    fun custom(name: String) = Service("custom", name, ServiceCategory.Custom, emptyList())
-}
-
 fun String.charsCount() = codePointCount(0, length)
 fun String.validText(max: Int) = isNotBlank() && charsCount() <= max && validUnicode()
 fun String.validUnicode() = indices.none { i ->

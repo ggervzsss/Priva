@@ -37,9 +37,11 @@ import androidx.compose.foundation.selection.selectable
 
 @Composable fun PickerPage(dev: Boolean, back: () -> Unit, select: (Service) -> Unit) {
     var q by remember { mutableStateOf("") }
-    val entries = if (dev) Catalog.developer + Catalog.accounts else Catalog.accounts + Catalog.developer
+    val entries = remember(dev) { if (dev) Catalog.developer + Catalog.accounts else Catalog.all.values }
     val columns = if (LocalDensity.current.fontScale > 1.25f) 2 else 3
-    val visible = entries.filter { q.trim().lowercase() in it.search }
+    val term = q.trim().lowercase()
+    val visible = remember(entries,term) { entries.filter { term in it.search } }
+    val offerCustom = term.isNotEmpty() && visible.none { it.named(term) }
     val state = rememberLazyListState()
     LaunchedEffect(q) { state.scrollToItem(0) }
     Column {
@@ -48,11 +50,11 @@ import androidx.compose.foundation.selection.selectable
             item {
                 Search(q,"Search services") { q = it }
                 Gap(10)
-                if (q.isNotBlank()) {
+                if (offerCustom) {
                     if (q.validText(80)) Panel {
                         Option(Icons.Outlined.Add,"Use “$q”","Custom service") { select(Catalog.custom(q)) }
                     } else Problem("Use up to 80 characters for a custom name.")
-                } else Note("Search or enter a custom service name.")
+                } else if (term.isEmpty()) Note("Search or enter a custom service name.")
             }
             visible.groupBy { it.category.title }.forEach { (name,items) ->
                 item { Heading(name) }

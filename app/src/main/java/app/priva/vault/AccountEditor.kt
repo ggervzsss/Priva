@@ -22,7 +22,9 @@ internal val loginSuggestions = mapOf(
     "render" to "https://dashboard.render.com/login",
     "vercel" to "https://vercel.com/login",
     "supabase" to "https://supabase.com/dashboard/sign-in"
-)
+) + listOf("pup-sis","zoom","expo","figma","netlify","iskolar","nbi","roblox","ely").associateWith {
+    requireNotNull(Catalog.all.getValue(it).website)
+}
 
 @Composable internal fun AccountDetails(
     draft: Record, check: Boolean, pickApp: () -> Unit, update: (Record) -> Unit
@@ -33,10 +35,16 @@ internal val loginSuggestions = mapOf(
         issue = if (check && draft.website?.validText(512) == false) "Use up to 512 characters." else null) {
         update(draft.copy(website = it.ifEmpty { null }))
     }
+    val suggestion = loginSuggestions[draft.serviceId]
+    if (draft.website == null && (!password || suggestion == null)) {
+        draft.service.website?.let { site ->
+            Gap(6)
+            Note("Service website · $site")
+        }
+    }
     if (password) {
         Gap(6)
         val origin = httpsOrigin(draft.website)
-        val suggestion = loginSuggestions[draft.serviceId]
         when {
             origin != null -> Note("Priva can fill on $origin across all pages.")
             draft.website != null -> Note("Saved for reference only. Enter the full HTTPS address to enable autofill.")

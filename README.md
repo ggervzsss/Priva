@@ -1,6 +1,8 @@
-# Priva 1.5.3
+# Priva 1.5.4
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
+
+Version 1.5.4 (22) adds 18 services in five new categories. Search **Choose a service** for a name, an alias like McDo or WuWa, or a website like sis1.pup.edu.ph. Browse and the Accounts category selector use the same groups. Existing custom accounts keep their names and initials. To use catalog artwork, edit the account and change its service. Website suggestions remain optional. [View all 66 icons](verification/catalog/services.png) or [check the websites, Android listings and sources](verification/ASSETS.md).
 
 Version 1.5.3 (21) keeps pages full size when you swipe back from either edge. The slide follows the gesture and reverses if you cancel. The toolbar button and Android Back key keep their existing slide and fade. **Reduce motion** skips these page animations. Warnings, confirmations and backup details float near the bottom of the screen without moving the header. Tap × to dismiss a warning or a longer notice. [HOT 70 gesture and toast checks](verification/motion/predictive-back.md).
 

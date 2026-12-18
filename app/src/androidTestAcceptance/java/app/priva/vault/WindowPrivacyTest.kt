@@ -96,6 +96,63 @@ class WindowPrivacyTest {
         }
     }
 
+    @Test fun catalogWorkflow() {
+        action { set(Appearance("Light",reduced = true)) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        fun pick(term: String, name: String) {
+            icon("Add")
+            tap("Account")
+            rule.onNodeWithText("Search services").performTextInput(term)
+            rule.onNodeWithText("Use “$term”").assertDoesNotExist()
+            tap(name)
+        }
+        pick("sis1.pup.edu.ph","PUP SIS")
+        field("Email or username","demo@example.test")
+        rule.runOnIdle { inputs(root).single { it.hint == "Password" }.setText("synthetic") }
+        tap("Use https://sis1.pup.edu.ph/student/")
+        tap("Save")
+        val student = session.now.vault!!.records.single()
+        assertEquals("pup-sis",student.serviceId)
+        assertEquals("https://sis1.pup.edu.ph/student/",student.website)
+        assertNull(student.appPin)
+        icon("Back")
+        pick("McDo","McDonald's")
+        rule.onNodeWithText("Service website · https://www.mcdonalds.com.ph").assertExists()
+        chooseMethod("Identity only")
+        field("Email or username","demo@example.test")
+        tap("Save")
+        val food = session.now.vault!!.records.single { it.serviceId == "mcdonalds" }
+        assertNull(food.website)
+        icon("Back")
+        pick("WuWa","Wuthering Waves")
+        chooseMethod("Sign in with another account")
+        tap("Choose an account")
+        rule.onNodeWithText("Search accounts or providers").performTextInput("MS Teams")
+        rule.onNodeWithText("Use “MS Teams”").assertDoesNotExist()
+        tap("Microsoft Teams")
+        field("Email or username","school@example.test")
+        tap("Use this identity")
+        tap("Save")
+        action { lock() }
+        action { unlock(TEST_KEY) }
+        val vault = session.now.vault!!
+        assertEquals(4,vault.records.size)
+        assertEquals(student,vault.records.single { it.id == student.id })
+        val identity = vault.records.single { it.serviceId == "teams" }
+        val linked = vault.dependents(identity.id).single()
+        assertEquals("wuthering",linked.serviceId)
+        // A recent unlock restores the detail screen that was open at lock.
+        assertEquals(linked.id,session.detail)
+        icon("Back")
+        rule.onNode(hasText("Accounts") and isSelectable()).performClick()
+        tap("All categories")
+        rule.onNode(hasText("Games") and isSelectable()).performClick()
+        rule.onNodeWithText("Wuthering Waves").assertIsDisplayed()
+        rule.onNodeWithText("PUP SIS").assertDoesNotExist()
+        render("catalog-games")
+    }
+
     @Test fun autofillSetup() {
         action { set(Appearance("Light")) }
         action { create(TEST_KEY) }

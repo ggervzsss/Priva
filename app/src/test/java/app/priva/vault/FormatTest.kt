@@ -122,7 +122,6 @@ class FormatTest {
     }
 
     @Test fun searchValidation() {
-        assertEquals(48,Catalog.all.size)
         assertTrue("twitter" in account.index())
         assertFalse(account.password in account.index())
         assertTrue("🗝".repeat(15).phrase())

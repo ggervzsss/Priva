@@ -366,6 +366,7 @@ class HomeTest {
             assertNotNull(service.id,service.artwork)
             rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(service.name))
             rule.onNodeWithText(service.name).assertIsDisplayed()
+            if (service.id in setOf("docker","roblox")) render("catalog-${service.id}")
         }
         rule.onNodeWithContentDescription("Back").performClick()
         val custom = "City Library / Member portal"

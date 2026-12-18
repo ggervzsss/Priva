@@ -194,7 +194,7 @@ import androidx.compose.foundation.selection.toggleable
                 Panel {
                     listOf("Apache" to "Kotlin, AndroidX, Material icons and Jackson Core",
                         "Argon2Kt" to "Argon2Kt", "Argon2" to "Argon2", "Manrope" to "Manrope",
-                        "ServiceIcons" to "Service icons · Devicon and Simple Icons").forEach { (name,title) ->
+                        "ServiceIcons" to "Service icons and sources").forEach { (name,title) ->
                         Option(Icons.Outlined.Description,title) { selected = name }
                     }
                 }
