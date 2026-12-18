@@ -21,8 +21,62 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import kotlin.math.roundToInt
 
 class HomeTest {
+    @Test fun positionsWithinSession() {
+        val session = ViewModelProvider(rule.activity)[Session::class.java]
+        val rows = List(45) { i ->
+            val title = "Library ${100+i}"
+            Record(title = title,serviceId = "custom",serviceName = title,identifier = "demo",password = "synthetic")
+        } + List(30) { i ->
+            Record(title = "Google",serviceId = "google",serviceName = "Google",label = "Member ${100+i}",
+                identifier = "demo$i",password = "synthetic")
+        }
+        val data = mutableStateOf<Vault?>(Vault(rows))
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                val state = Ui(true,Appearance("Light"),vault = data.value)
+                CompositionLocalProvider(LocalSession provides session,LocalUi provides state) {
+                    PrivaTheme(state.appearance) { Surface(Modifier.fillMaxSize()) { Root() } }
+                }
+            }
+        }
+        fun tab(label: String) = rule.onNode(hasText(label) and isSelectable()).performClick()
+        fun top(label: String) = rule.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot().top
+        fun scroll(index: Int) = rule.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
+        fun group() = rule.onNodeWithContentDescription("30 accounts").performClick()
+        fun back() = rule.onNodeWithContentDescription("Back").performClick()
+        scroll(22)
+        val all = top("Library 119")
+        tab("Accounts")
+        group()
+        scroll(16)
+        val member = top("Member 116")
+        back()
+        group()
+        assertEquals(member,top("Member 116"))
+        back()
+        rule.onNodeWithText("All categories").performClick()
+        rule.onNode(hasText("Other accounts") and isSelectable()).performClick()
+        scroll(28)
+        val category = top("Library 129")
+        tab("All")
+        assertEquals(all,top("Library 119"))
+        tab("Accounts")
+        rule.onNodeWithContentDescription("Clear category").assertIsDisplayed()
+        assertEquals(category,top("Library 129"))
+        rule.onNodeWithContentDescription("Clear category").performClick()
+        rule.onNodeWithContentDescription("30 accounts").assertIsDisplayed()
+        rule.runOnIdle { data.value = null }
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+        rule.runOnIdle { data.value = Vault(rows) }
+        rule.onNodeWithText("All").assertIsSelected()
+        rule.onNodeWithText("Browse").assertIsDisplayed()
+        group()
+        rule.onNodeWithText("Member 100").assertIsDisplayed()
+    }
+
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext.also {
         check(it.packageName == QA_ID)
@@ -211,14 +265,18 @@ class HomeTest {
         all.performClick()
         work.assert(hasStateDescription("Collapsed"))
         list.performScrollToNode(hasText("Spotify"))
-        val before = rule.onNodeWithText("Spotify").getUnclippedBoundsInRoot().top
+        // Bringing a row into view can land between physical pixels. Compare
+        // the same visible row after the list has been measured again.
+        fun spotifyTop() = rule.onNodeWithText("Spotify").assertIsDisplayed()
+            .fetchSemanticsNode().positionInRoot.y.roundToInt()
+        val before = spotifyTop()
         rule.onNode(hasSetTextAction()).performTextInput("gmail")
         rule.onNode(hasSetTextAction()).performImeAction()
         rule.onNodeWithText("Search results").assertIsDisplayed()
         rule.onAllNodesWithText("Google").assertCountEquals(2)
         work.assertDoesNotExist()
         rule.onNodeWithContentDescription("Clear search").performClick()
-        assertEquals(before,rule.onNodeWithText("Spotify").getUnclippedBoundsInRoot().top)
+        assertEquals(before.toDouble(),spotifyTop().toDouble(),1.0)
         list.performScrollToIndex(0)
         work.assert(hasStateDescription("Collapsed")).performClick()
         rule.onNodeWithContentDescription("2 accounts").assertIsDisplayed()

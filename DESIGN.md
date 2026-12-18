@@ -167,13 +167,14 @@ Panels, fields and full-width actions share rounded corners (16 dp). Group rows 
 
 ## Components
 
+- **Fingerprint unlock** keeps the locked panel in place during the Android prompt and authenticated read. Keep the passphrase field empty and inactive until cancellation or failure. Show the vault only after authentication and focus checks.
 - **Top bar** pairs the shield and name with Lock and Settings. Interior pages use Back, a flexible title and contextual actions.
 - **Actions** use a filled button for the main task, an outline for alternatives and a text button for contextual actions. Disable form actions while busy. Add floats at the trailing bottom edge of the list.
-- **Search and filters** show Clear search when a query exists. A cobalt underline and frost tint mark the selected filter. Keep All, Favorites, Accounts and Secrets below the top bar while the list scrolls. In Accounts, show a frosted category selector when two or more categories contain logins. Keep Accounts selected as the user narrows the list. All opens by default. The Favorites star fills when selected.
+- **Search and filters** show Clear search when a query exists. A cobalt underline and frost tint mark the selected filter. Keep All, Favorites, Accounts and Secrets below the top bar while the list scrolls. In Accounts, show a frosted category selector when two or more categories contain logins. Keep Accounts selected as the user narrows the list. All opens by default. Remember the last category when returning to Accounts. Tapping Accounts again or clearing the selector returns to all categories. The Favorites star fills when selected.
 - **Browse** groups rows beneath collapsible category headings. Align each Manrope title with the leading edge of the rows. Place a quiet entry count and rotating disclosure arrow at the trailing edge. Reserve service artwork for records and shortcuts. Keep rows on opaque surfaces. Count individual entries inside service groups. A single category filter shows its entries directly.
 - **Records** use a service monogram (40 dp in lists, 56 dp in detail) with a 34% corner radius. A filled star marks a favorite. Keep its caption in the shortcut grid and keep the original entry in Browse.
 - **Fields** use an outline that thickens from 1 to 2 dp on focus. Show errors beside the affected field. Mask hidden values with eight dots. Provide Copy on the account’s own sign-in identifier and password, the generator and each developer variable name and value. Present websites and linked-service details as text. Link directly to the sign-in account.
-- **Motion** uses a spring for filter tint and animates list changes. Reduce motion switches filters instantly, removes row animation and opens Add in a dialog in place of a sheet.
+- **Motion** uses a spring for filter tint and animates list changes. When a new form replaces the previous step immediately, slide it 16 dp into place at full opacity. Reserve overlapping fades for page changes where the outgoing page is still visible. Reduce motion switches filters instantly, removes row animation and opens Add in a dialog in place of a sheet.
 
 ## Do's and Don'ts
 

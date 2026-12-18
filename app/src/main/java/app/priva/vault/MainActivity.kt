@@ -156,9 +156,10 @@ abstract class SecureActivity : ComponentActivity() {
             conceal()
             return
         }
-        // Only the empty, non-interactive unlock form may stay behind Android's
-        // prompt. Never expose a previous frame, an Autofill target or an open vault.
-        if (this is MainActivity && session.biometricPending && drawnUnlockPrompt && current.unlockPrompt) {
+        // Android can return the fingerprint result before it restores focus.
+        // Keep only the already-drawn, empty unlock form through that handoff.
+        if (this is MainActivity && drawnUnlockPrompt && current.unlockPrompt &&
+            (session.biometricPending || current.operation == Operation.BiometricOpen)) {
             composition?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             cover.visibility = View.GONE
             return
@@ -309,9 +310,17 @@ abstract class SecureActivity : ComponentActivity() {
     var query by remember { mutableStateOf("") }
     // Keep all organization state inside the unlocked navigation session.
     val categories = remember(groups) { VaultFilter.accountCategories(v.records) }
-    var selection by remember { mutableStateOf(VaultFilter.All) }
-    val filter = selection.resolve(categories)
-    LaunchedEffect(selection,filter) { if (selection != filter) selection = filter }
+    var tab by remember { mutableStateOf(VaultFilter.All) }
+    var accountFilter by remember { mutableStateOf(VaultFilter.Accounts) }
+    val resolved = accountFilter.resolve(categories)
+    LaunchedEffect(resolved) { if (accountFilter != resolved) accountFilter = resolved }
+    val filter = if (tab == VaultFilter.Accounts) resolved else tab
+    fun select(option: VaultFilter) {
+        // Reopening Accounts restores its category. Choosing All categories
+        // or tapping Accounts while already there clears the category.
+        if (option.tab == VaultFilter.Accounts && tab == VaultFilter.Accounts) accountFilter = option
+        tab = option.tab
+    }
     var collapsed by remember { mutableStateOf(emptySet<VaultFilter>()) }
     val startId = ui.returnId
     fun go(route: String) {
@@ -354,11 +363,12 @@ abstract class SecureActivity : ComponentActivity() {
     LaunchedEffect(Unit) { if (startId != null && nav.currentDestination?.route == "home") go("detail/$startId") }
     val wide = LocalWindowInfo.current.containerDpSize.width >= 840.dp
     val grouped = ui.appearance.groupAccounts
+    val positions = remember(groups,grouped) { BrowsePositions() }
     val results = remember(groups,query,filter,grouped) {
         groups.organize(filter,grouped,query,session::matches)
     }
     @Composable fun ListPane(selected: String? = null) {
-        Home(v,groups,::showGroup,results,query,{ query = it },filter,categories,{ selection = it },
+        Home(v,groups,::showGroup,results,positions,query,{ query = it },filter,categories,::select,
             collapsed,{ collapsed = if (it in collapsed) collapsed - it else collapsed + it },selected,{
             prepareModal()
             sheet.targetState = true
@@ -404,7 +414,7 @@ abstract class SecureActivity : ComponentActivity() {
                             // Removing or moving the penultimate member dissolves the group.
                             LaunchedEffect(entry) { if (nav.currentBackStackEntry == entry) back() }
                         } else CompositionLocalProvider(LocalGroupMotion provides remember(entry) { GroupMotion(shared,this) }) {
-                            GroupPage(group,groups,::back,{ go("addMember") },::open)
+                            GroupPage(group,groups,positions,::back,{ go("addMember") },::open)
                         }
                     }
                     composable("addMember") { entry ->
@@ -412,7 +422,7 @@ abstract class SecureActivity : ComponentActivity() {
                         Editor(null,false,::back,::open,::ask,initialService = service)
                     }
                     composable("detail/{id}") { entry ->
-                        val item = v.records.find { it.id == entry.arguments?.getString("id") }
+                        val item = groups.byId[entry.arguments?.getString("id")]
                             ?: return@composable
                         Row {
                             if (wide) {
@@ -425,11 +435,11 @@ abstract class SecureActivity : ComponentActivity() {
                     }
                     composable("new/{type}") { Editor(null,it.arguments?.getString("type") == "developer",::back,::open,::ask) }
                     composable("link/{id}") { entry ->
-                        val provider = v.records.find { it.id == entry.arguments?.getString("id") && it.canProvide } ?: return@composable
+                        val provider = groups.byId[entry.arguments?.getString("id")]?.takeIf { it.canProvide } ?: return@composable
                         Editor(null,false,::back,::open,::ask,provider)
                     }
                     composable("edit/{id}") { entry ->
-                        val item = v.records.find { it.id == entry.arguments?.getString("id") } ?: return@composable
+                        val item = groups.byId[entry.arguments?.getString("id")] ?: return@composable
                         Editor(item,item.dev,::back,::open,::ask)
                     }
                     composable("generator") { GeneratorPage(back = ::back,ask = ::ask) }

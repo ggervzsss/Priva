@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
 }
 
 @Composable internal fun Working(operation: Operation) {
-    if (operation == Operation.Prompt) return
+    if (operation == Operation.Prompt || operation == Operation.BiometricOpen) return
     // Block input immediately, but don't flash a placeholder on a fast write.
     var show by remember(operation) { mutableStateOf(false) }
     LaunchedEffect(operation) { delay(180); show = true }

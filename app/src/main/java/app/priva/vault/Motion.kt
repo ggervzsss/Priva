@@ -20,6 +20,15 @@ internal class PageMotion(private val distance: Int, private val reduced: Boolea
         } + fadeIn(tween(165,delayMillis = 18,easing = LinearOutSlowInEasing))
     }
 
+    // A replacement has no outgoing layer underneath it. Start fully visible
+    // and use a smaller shift so the canvas never flashes through an empty step.
+    fun replace(back: Boolean): EnterTransition {
+        if (reduced) return EnterTransition.None
+        return slideInHorizontally(tween(160,easing = LinearOutSlowInEasing)) {
+            (if (back) -distance else distance) / 2
+        }
+    }
+
     fun exit(back: Boolean = false): ExitTransition {
         if (reduced) return ExitTransition.None
         return slideOutHorizontally(tween(165)) {
@@ -43,6 +52,6 @@ internal class PageMotion(private val distance: Int, private val reduced: Boolea
     val firstToken = remember { token }
     val visible = remember(token) { MutableTransitionState(token === firstToken).apply { targetState = true } }
     key(token) {
-        AnimatedVisibility(visibleState = visible,enter = motion.enter(back),exit = ExitTransition.None) { content() }
+        AnimatedVisibility(visibleState = visible,enter = motion.replace(back),exit = ExitTransition.None) { content() }
     }
 }

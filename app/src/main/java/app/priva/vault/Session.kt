@@ -19,7 +19,8 @@ data class Appearance(
     val groupAccounts: Boolean = true
 )
 enum class Operation(val label: String) {
-    Refresh("Updating vault…"), Open("Unlocking Priva…"), Inspect("Opening backup…"), Create("Creating vault…"),
+    Refresh("Updating vault…"), Open("Unlocking Priva…"), BiometricOpen("Unlocking Priva…"),
+    Inspect("Opening backup…"), Create("Creating vault…"),
     Verify("Verifying identity…"), Change("Changing passphrase…"), Prompt("Waiting for Android…"),
     Save("Saving changes…"), Delete("Deleting item…"), Merge("Importing backup…"),
     Export("Saving and verifying backup…")
@@ -49,8 +50,8 @@ data class Ui(
     val bioEnabled: Boolean = false
 ) {
     val busy get() = operation != null
-    val unlockPrompt get() = operation == Operation.Prompt && exists && vault == null &&
-        bioEnabled && incoming == null && notice == null && reveal == null
+    val unlockPrompt get() = (operation == Operation.Prompt || operation == Operation.BiometricOpen) &&
+        exists && vault == null && bioEnabled && incoming == null && notice == null && error == null && reveal == null
     fun issue(target: ErrorTarget) = error?.takeIf { errorTarget == target }
 }
 
@@ -227,6 +228,13 @@ class Session internal constructor(app: Application, private val copies: Copies)
     private fun runTask(operation: Operation, message: String, target: ErrorTarget = ErrorTarget.Page,
                         work: suspend () -> Unit) {
         if (now.busy) return
+        launchTask(operation,message,target,work)
+    }
+
+    // A successful prompt continues directly into authenticated storage.
+    // Publishing an idle frame here could recreate the native password input.
+    private fun launchTask(operation: Operation, message: String, target: ErrorTarget,
+                           work: suspend () -> Unit) {
         val generation = now.generation
         hide()
         state.value = now.copy(operation = operation,error = null,notice = null,feedback = null)
@@ -328,10 +336,17 @@ class Session internal constructor(app: Application, private val copies: Copies)
                 val raw = (result as? BiometricResult.Success)?.bytes
                 if (generation != now.generation) { raw?.fill(0); return@prompt }
                 prompt = null
-                state.value = now.copy(operation = null,bioEnabled = bio.enabled)
-                if (raw == null) failed(result)
-                else if (enroll) confirm(Confirmation.BioOn)
-                else runTask(if (verified == null) Operation.Open else Operation.Verify,biometricFallback,ErrorTarget.Biometrics) {
+                if (raw == null || enroll) {
+                    state.value = now.copy(operation = null,bioEnabled = bio.enabled)
+                    if (raw == null) failed(result) else confirm(Confirmation.BioOn)
+                    return@prompt
+                }
+                val operation = when {
+                    verified != null -> Operation.Verify
+                    activity is MainActivity && now.unlockPrompt -> Operation.BiometricOpen
+                    else -> Operation.Open
+                }
+                launchTask(operation,biometricFallback,ErrorTarget.Biometrics) {
                     val opened = try { repo.biometric(raw) } finally { raw.fill(0) }
                     if (verified == null) enter(opened)
                     else opened.use {

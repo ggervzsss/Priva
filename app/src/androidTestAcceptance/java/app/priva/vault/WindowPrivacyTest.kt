@@ -843,6 +843,52 @@ class WindowPrivacyTest {
         }
     }
 
+    // Observe only state flags and draw counts in the disposable QA activity.
+    // Do not read the contents of the system prompt or the user's vault.
+    @Test fun fingerprintHandoff() {
+        startUnlockPrompt()
+        val activity = rule.activity
+        val active = session
+        val shield = cover
+        val view = root
+        val observer = activity.window.decorView.viewTreeObserver
+        val counts = mutableMapOf<String,Int>()
+        val draw = android.view.ViewTreeObserver.OnDrawListener {
+            val ui = active.now
+            val stage = when {
+                ui.vault != null -> "home"
+                active.biometricPending -> "prompt"
+                ui.busy -> "opening"
+                else -> "locked"
+            }
+            val status = "$stage focus=${activity.hasWindowFocus()} cover=${shield.visibility == View.VISIBLE} editor=${inputs(view).isNotEmpty()}"
+            counts[status] = (counts[status] ?: 0) + 1
+        }
+        rule.runOnIdle {
+            observer.addOnDrawListener(draw)
+            android.util.Log.i("PrivaWindowTest","QA unlock prompt ready")
+        }
+        try {
+            rule.waitUntil(90000) { !active.now.busy && activity.hasWindowFocus() && shield.visibility == View.GONE }
+            rule.onNodeWithText("Search vault").assertIsDisplayed()
+            rule.runOnIdle {
+                assertEquals(listOf(samples().first()),active.now.vault?.records)
+                assertFalse(active.now.verified)
+                secure(activity.window.decorView)
+            }
+        } finally {
+            rule.runOnUiThread {
+                observer.removeOnDrawListener(draw)
+                android.util.Log.i("PrivaWindowTest","QA handoff $counts")
+                active.lock()
+            }
+        }
+        rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+        assertTrue(counts.toString(),counts.keys.any { it.startsWith("home focus=true cover=false") })
+        assertFalse(counts.toString(),counts.keys.any { "cover=true" in it ||
+            it.startsWith("locked") || (it.startsWith("opening") && "editor=true" in it) })
+    }
+
     @Test fun unlockPromptSuccess() {
         startUnlockPrompt()
         rule.waitUntil(60000) { !session.now.busy && rule.activity.hasWindowFocus() && cover.visibility == View.GONE }
@@ -871,6 +917,70 @@ class WindowPrivacyTest {
         rule.waitUntil(10000) { rule.activity.hasWindowFocus() && cover.visibility == View.GONE }
         assertFalse(session.now.bioEnabled)
         rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+    }
+
+    // Sample the synthetic QA content in memory only. A blank light canvas
+    // has no dark foreground and an opaque black flash has no light areas.
+    @Test fun navigationContinuity() {
+        check(!session.now.exists)
+        action { set(Appearance("Light")); create(TEST_KEY) }
+        action { dismiss() }
+        for (item in samples()) action { save(item,false) {} }
+        action { dismiss(); clearFeedback() }
+        val trace = WindowTrace(rule)
+        val clock = rule.mainClock
+        val blank = mutableListOf<String>()
+        fun sample(name: String, frame: Int) {
+            rule.runOnIdle {
+                secure(rule.activity.window.decorView)
+                check(cover.visibility == View.GONE)
+                val image = Bitmap.createBitmap(root.width/4,root.height/4,Bitmap.Config.ARGB_8888)
+                try {
+                    root.draw(Canvas(image).apply { scale(.25f,.25f) })
+                    val pixels = IntArray(image.width * image.height)
+                    image.getPixels(pixels,0,image.width,0,0,image.width,image.height)
+                    val dark = pixels.count { android.graphics.Color.green(it) < 180 }
+                    val light = pixels.count { android.graphics.Color.green(it) > 190 }
+                    if (dark < 30 || light < pixels.size / 5) blank.add("$name/$frame ($dark,$light)")
+                } finally { image.recycle() }
+            }
+        }
+        fun transition(name: String, target: SemanticsMatcher) {
+            trace.measure(name) {
+                clock.autoAdvance = false
+                try {
+                    rule.onNode(target).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) {
+                        assertTrue(it())
+                    }
+                    repeat(16) { frame ->
+                        clock.advanceTimeBy(16)
+                        sample(name,frame)
+                    }
+                } finally { clock.autoAdvance = true }
+            }
+        }
+        transition("Accounts tab",hasText("Accounts") and isSelectable())
+        transition("Category chooser",hasText("All categories") and hasClickAction())
+        transition("Category selection",hasText("Accounts & work") and isSelectable())
+        transition("Open group",hasContentDescription("2 accounts"))
+        transition("Group to detail",hasText("Personal") and hasClickAction())
+        transition("Back to group",hasContentDescription("Back"))
+        transition("Back to Accounts",hasContentDescription("Back"))
+        transition("Show All",hasText("All") and isSelectable())
+        transition("Settings",hasContentDescription("Settings"))
+        transition("Return home",hasContentDescription("Back"))
+        transition("Open Add",hasContentDescription("Add"))
+        transition("Choose account",hasText("Account") and hasClickAction())
+        transition("Select service",hasText("Google") and hasClickAction())
+        rule.onNodeWithText("New account").assertIsDisplayed()
+        transition("Show discard",hasContentDescription("Back"))
+        transition("Discard to picker",hasText("Discard changes") and hasClickAction())
+        rule.onNodeWithText("Choose a service").assertIsDisplayed()
+        transition("Leave picker",hasContentDescription("Back"))
+        transition("Open generator",hasContentDescription("Password generator"))
+        transition("Exit generator",hasContentDescription("Back"))
+        trace.assertContinuous()
+        assertTrue("Unexpected blank samples $blank",blank.isEmpty())
     }
 
     @Test fun addContinuity() {

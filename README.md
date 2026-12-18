@@ -1,6 +1,8 @@
-# Priva 1.5.1
+# Priva 1.5.2
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
+
+Version 1.5.2 (20) reuses sorted rows while the vault stays unlocked. Return to a tab, account category or service group to pick up where you left off. Tap Accounts again or use **×** to clear a category. Changes to entries or grouping reset saved positions. Locking releases the browsing data. Switching from a service picker to a form now keeps the next step visible from the first frame. [Fingerprint unlock](verification/unlock/README.md#fingerprint-handoff-in-152) keeps the empty lock screen steady until Home is ready. [HOT 70 measurements and checks](verification/performance/README.md).
 
 Version 1.5.1 (19) keeps All, the Favorites star, Accounts and Secrets in view. Choose **Accounts → All categories** to narrow logins when more than one category is available. For linked services, open the sign-in account to copy credentials. Websites and linked usernames stay visible as reference text. Discarding a new entry started from **Choose a service** returns to that picker with the draft cleared. [NOTE 12 examples](verification/organization/README.md#priva-151).
 

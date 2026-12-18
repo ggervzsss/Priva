@@ -84,4 +84,52 @@ class VaultBrowseTest {
         assertEquals(listOf(linked),browse(VaultFilter.Tools,query = "google").linked)
         assertTrue(browse(VaultFilter.All,query = "synthetic").empty)
     }
+
+    @Test fun filtersShareRowsAndKeepGroupingModesSeparate() {
+        val groups = AccountGroups(records)
+        fun page(filter: VaultFilter, grouped: Boolean = true) =
+            groups.organize(filter,grouped,"   ") { _,_ -> error("no search expected") }
+        val all = page(VaultFilter.All)
+        val work = page(VaultFilter.Work)
+        assertSame(all.sections.first(),work.sections.single())
+        assertSame(work.sections.single(),page(VaultFilter.Accounts).sections.first())
+        assertSame(all.shortcuts,page(VaultFilter.Favorites).shortcuts)
+        assertEquals(2,page(VaultFilter.Work,false).sections.single().rows.size)
+        assertSame(all,page(VaultFilter.All))
+        assertTrue(work.sections.single().rows.single() is BrowseRow.Group)
+        val group = groups.groupOf(first.id)!!
+        assertSame(groups.sortedMembers(group),groups.sortedMembers(group))
+    }
+
+    @Test fun queriesDoNotRetainResultsOrFilterDecisions() {
+        val groups = AccountGroups(records)
+        for (filter in VaultFilter.entries) {
+            val expected = records.filter(filter::accepts).sortedBy { it.title.lowercase() }
+            val page = groups.organize(filter,true," test ") { _,q -> q == "test" }
+            assertEquals(expected.filter { it.providerId == null },page.matches)
+            assertEquals(expected.filter { it.providerId != null },page.linked)
+            assertTrue(groups.organize(filter,true," test ") { _,_ -> false }.empty)
+        }
+    }
+
+    @Test fun replacingRecordsWithSameIdsCannotReusePreviousData() {
+        fun page(rows: List<Record>) = AccountGroups(rows).organize(VaultFilter.All,true,"") { _,_ -> false }
+        val old = page(records)
+        val edited = first.copy(title = "Renamed",favorite = false)
+        val current = page(listOf(edited))
+        assertTrue(current.shortcuts.isEmpty())
+        assertTrue(old.shortcuts.contains(first))
+        assertSame(edited,(current.sections.single().rows.single() as BrowseRow.Single).item)
+        assertTrue(page(emptyList()).empty)
+    }
+
+    @Test fun stableTitleOrderSurvivesGroupsAndCaseTies() {
+        val data = listOf(first.copy(title = "z"),second.copy(title = "A"),wallet.copy(title = "a"),
+            linked.copy(title = "A"))
+        val groups = AccountGroups(data)
+        val result = groups.organize(VaultFilter.All,true,"sample") { r,_ -> r.id != first.id }
+        assertEquals(data.drop(1),result.matches)
+        val rows = groups.organize(VaultFilter.Work,false,"") { _,_ -> false }.sections.single().rows
+        assertEquals(listOf("A","z"),rows.map { it.title })
+    }
 }

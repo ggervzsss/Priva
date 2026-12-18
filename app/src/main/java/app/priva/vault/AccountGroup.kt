@@ -61,15 +61,15 @@ internal val LocalGroupMotion = staticCompositionLocalOf<GroupMotion?> { null }
     }
 }
 
-@Composable internal fun GroupPage(group: AccountGroup, groups: AccountGroups, back: () -> Unit,
+@Composable internal fun GroupPage(group: AccountGroup, groups: AccountGroups, positions: BrowsePositions, back: () -> Unit,
                                    add: () -> Unit, open: (String) -> Unit) {
     val session = vm
-    val members = remember(group) { groups.sortedMembers(group) }
+    val members = groups.sortedMembers(group)
     val name = group.service.name
     Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally) {
         Top("Accounts",back) { Action(Icons.Outlined.Lock,"Lock now") { session.lock() } }
         LazyColumn(Modifier.weight(1f).widthIn(max = 580.dp).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = edge,vertical = 12.dp)) {
+            state = positions.stateFor(group.key),contentPadding = PaddingValues(horizontal = edge,vertical = 12.dp)) {
             item("header") {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp,bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
@@ -80,7 +80,7 @@ internal val LocalGroupMotion = staticCompositionLocalOf<GroupMotion?> { null }
                     Note("${members.size} accounts")
                 }
             }
-            items(members,key = { it.id }) { item ->
+            items(members,key = { it.id },contentType = { "member" }) { item ->
                 MemberRow(item,groups.byId[item.providerId],groups.linkedCounts[item.id] ?: 0,open)
             }
         }

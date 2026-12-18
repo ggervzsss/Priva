@@ -33,7 +33,7 @@ internal enum class VaultFilter(val label: String, val title: String = label) {
 
 // The entry kind wins over the catalog. A Render login and a Render API key
 // belong in different sections, even when the login uses Google to sign in.
-internal val Record.category: VaultFilter get() = if (dev) VaultFilter.Secrets else when (service.category) {
+internal val Record.category: VaultFilter get() = if (dev) VaultFilter.Secrets else when (Catalog.all[serviceId]?.category ?: ServiceCategory.Custom) {
     ServiceCategory.Work -> VaultFilter.Work
     ServiceCategory.Banking -> VaultFilter.Banking
     ServiceCategory.Social -> VaultFilter.Social
@@ -56,29 +56,48 @@ internal class VaultBrowse(
     val empty = shortcuts.isEmpty() && sections.isEmpty() && matches.isEmpty() && linked.isEmpty()
 }
 
-internal fun AccountGroups.organize(
-    filter: VaultFilter, groupAccounts: Boolean, query: String, matches: (Record,String) -> Boolean
-): VaultBrowse {
-    val q = query.trim().lowercase()
-    val visible = byId.values.filter { filter.accepts(it) && (q.isEmpty() || matches(it,q)) }
-    if (q.isNotEmpty()) {
-        val (linked,direct) = visible.sortedBy { it.title.lowercase() }.partition {
-            byId[it.providerId]?.let { provider -> matches(provider,q) } == true
+// One index per unlocked record snapshot. Each layout shares its section and
+// row objects across tabs. Never retain queries, search results or callbacks.
+internal class BrowseIndex(private val groups: AccountGroups) {
+    private val records get() = groups.byId.values
+    private val alphabetical by lazy { records.byTitle { it.title } }
+    private val favorites by lazy { records.filter { it.favorite }.byTitle { it.title } }
+    private val grouped by lazy { sections(groups.browse(records)) }
+    private val individual by lazy { sections(alphabetical.map { BrowseRow.Single(it) }) }
+
+    private fun sections(rows: List<BrowseRow>): Map<VaultFilter,VaultBrowse> {
+        val byCategory = rows.groupBy { row ->
+            when (row) {
+                is BrowseRow.Group -> row.group.members.first().category
+                is BrowseRow.Single -> row.item.category
+            }
+        }
+        val sections = VaultFilter.entries.filterNot { it == VaultFilter.Secrets }
+            .plus(VaultFilter.Secrets).mapNotNull { category ->
+                byCategory[category]?.let { BrowseSection(category,it) }
+            }
+        return VaultFilter.entries.associateWith { filter ->
+            when (filter) {
+                VaultFilter.All -> VaultBrowse(favorites,sections)
+                VaultFilter.Favorites -> VaultBrowse(favorites)
+                VaultFilter.Accounts -> VaultBrowse(sections = sections.filterNot { it.category == VaultFilter.Secrets })
+                else -> VaultBrowse(sections = sections.filter { it.category == filter })
+            }
+        }
+    }
+
+    fun organize(filter: VaultFilter, groupAccounts: Boolean, query: String, matches: (Record,String) -> Boolean): VaultBrowse {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return (if (groupAccounts) grouped else individual).getValue(filter)
+
+        // Every hit is an individual record, even when browsing grouped services.
+        val direct = mutableListOf<Record>()
+        val linked = mutableListOf<Record>()
+        for (record in alphabetical) {
+            if (!filter.accepts(record) || !matches(record,q)) continue
+            val provider = record.providerId?.let(groups.byId::get)
+            if (provider != null && matches(provider,q)) linked.add(record) else direct.add(record)
         }
         return VaultBrowse(matches = direct,linked = linked)
     }
-    val shortcuts = when (filter) {
-        VaultFilter.All, VaultFilter.Favorites -> visible.filter { it.favorite }.sortedBy { it.title.lowercase() }
-        else -> emptyList()
-    }
-    if (filter == VaultFilter.Favorites) return VaultBrowse(shortcuts)
-    val rows = if (groupAccounts) browse(visible)
-        else visible.sortedBy { it.title.lowercase() }.map { BrowseRow.Single(it) }
-    val sections = rows.groupBy { row ->
-        when (row) {
-            is BrowseRow.Group -> row.group.members.first().category
-            is BrowseRow.Single -> row.item.category
-        }
-    }.toSortedMap(compareBy { if (it == VaultFilter.Secrets) Int.MAX_VALUE else it.ordinal })
-    return VaultBrowse(shortcuts,sections.map { (category,items) -> BrowseSection(category,items) })
 }

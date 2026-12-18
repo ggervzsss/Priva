@@ -20,6 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
@@ -127,15 +131,22 @@ import androidx.compose.foundation.selection.selectableGroup
                 val tint by animateColorAsState(if (active) colors.primaryContainer else Color.Transparent,
                     if (reduced) snap() else motion.fastEffectsSpec(),label = "Tab tint")
                 val fg = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
+                val indicator = colors.primary
+                // Read animated values while drawing. Tint and underline changes
+                // do not need to recompose or remeasure the tabs each frame.
                 Box(Modifier.weight(weight).heightIn(min = 48.dp)
-                    .clip(round).background(tint).selectable(active,role = Role.Tab) { change(option) },
+                    .clip(round).drawBehind {
+                        drawRect(tint)
+                        val width = 30.dp.toPx() * amount.coerceIn(0f,1f)
+                        val height = 4.dp.toPx()
+                        if (width > 0f) drawRoundRect(indicator,Offset((size.width-width)/2,size.height-height),
+                            Size(width,height),CornerRadius(height/2))
+                    }.selectable(active,role = Role.Tab) { change(option) },
                     contentAlignment = Alignment.Center) {
                     if (option == VaultFilter.Favorites)
                         Icon(if (active) Icons.Filled.Star else Icons.Outlined.StarOutline,option.label,Modifier.size(26.dp),tint = fg)
                     else Text(option.label,style = type.titleMedium,color = fg,modifier = Modifier.padding(horizontal = 2.dp,vertical = 10.dp)
                         .then(if (option == VaultFilter.Secrets) Modifier.clearAndSetSemantics { contentDescription = option.title } else Modifier))
-                    if (amount > 0f) Spacer(Modifier.align(Alignment.BottomCenter).width(30.dp * amount.coerceAtMost(1f))
-                        .height(4.dp).background(colors.primary,CircleShape))
                 }
             }
         }
@@ -241,7 +252,7 @@ private val VaultFilter.categoryLabel get() = if (this == VaultFilter.Accounts) 
 }
 
 @Composable internal fun Home(
-    v: Vault, groups: AccountGroups, showGroup: (Service) -> Unit, browse: VaultBrowse,
+    v: Vault, groups: AccountGroups, showGroup: (Service) -> Unit, browse: VaultBrowse, positions: BrowsePositions,
     query: String, search: (String) -> Unit, filter: VaultFilter, categories: List<VaultFilter>,
     change: (VaultFilter) -> Unit, collapsed: Set<VaultFilter>, toggle: (VaultFilter) -> Unit,
     selected: String?, add: () -> Unit, go: (String) -> Unit, open: (String) -> Unit
@@ -258,7 +269,7 @@ private val VaultFilter.categoryLabel get() = if (this == VaultFilter.Accounts) 
     }
     BackHandler(enabled = choosing && !LocalModalBlocked.current) { choosing = false }
     // Clearing search restores the browse position even after opening a result.
-    val browseScroll = key(filter) { rememberLazyListState() }
+    val browseScroll = positions.stateFor(filter.name)
     val searchScroll = rememberLazyListState()
     val scroll = if (query.isBlank()) browseScroll else searchScroll
     LaunchedEffect(query,filter) { if (query.isNotBlank()) searchScroll.scrollToItem(0) }
@@ -305,7 +316,7 @@ private val VaultFilter.categoryLabel get() = if (this == VaultFilter.Accounts) 
                     }
                     if (favorites.isNotEmpty()) {
                         item("pinned") { VaultHeading("Favorites") }
-                        items((favorites.size + columns - 1) / columns) { row ->
+                        items((favorites.size + columns - 1) / columns,contentType = { "shortcuts" }) { row ->
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                                 repeat(columns) { col ->
                                     val record = favorites.getOrNull(row * columns + col)
@@ -320,10 +331,10 @@ private val VaultFilter.categoryLabel get() = if (this == VaultFilter.Accounts) 
                     for (section in browse.sections) {
                         val category = section.category
                         val folded = sectioned && category in collapsed
-                        if (sectioned) item("section/${category.name}") {
+                        if (sectioned) item("section/${category.name}",contentType = "section") {
                             SectionHeader(section,folded,if (reduced) Modifier else Modifier.animateItem()) { toggle(category) }
                         }
-                        if (!folded) items(section.rows,key = { it.key }) { row ->
+                        if (!folded) items(section.rows,key = { it.key },contentType = { it is BrowseRow.Group }) { row ->
                             val animation = if (reduced) Modifier else Modifier.animateItem()
                             when (row) {
                                 is BrowseRow.Single -> RecordRow(row.item,byId[row.item.providerId],row.item.id == selected,animation,open)
@@ -335,7 +346,7 @@ private val VaultFilter.categoryLabel get() = if (this == VaultFilter.Accounts) 
                     fun results(title: String, records: List<Record>) {
                         if (records.isEmpty()) return
                         item(title) { VaultHeading(title) }
-                        items(records,key = { it.id }) { item ->
+                        items(records,key = { it.id },contentType = { "result" }) { item ->
                             RecordRow(item,byId[item.providerId],item.id == selected,Modifier,open)
                         }
                     }
