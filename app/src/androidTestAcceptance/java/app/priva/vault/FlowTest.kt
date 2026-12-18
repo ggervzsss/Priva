@@ -241,7 +241,8 @@ class FlowTest {
         icon("Lock now")
         action { unlock(TEST_KEY) }
         rule.onNodeWithText("Search vault").assertExists()
-        rule.onNodeWithText("Local").assertExists()
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Local"))
+        rule.onNodeWithText("Local").assertIsDisplayed()
     }
     @Test fun developers() {
         fresh()
@@ -253,6 +254,7 @@ class FlowTest {
             secret(item.variables.first().value)
             save()
             action { dismiss() }
+            rule.onNodeWithContentDescription("Copy name for BREVO_API_KEY, Brevo / " + item.environment).assertExists()
             rule.onNodeWithContentDescription("Copy value for BREVO_API_KEY, Checkout, Brevo / " + item.environment).assertExists()
             rule.onNodeWithText(item.variables.first().value,useUnmergedTree = true).assertDoesNotExist()
             icon("Back")
@@ -291,6 +293,32 @@ class FlowTest {
         assertEquals(samples()[4].variables.first(),records.first().variables.single())
         assertNull(session.now.reveal)
     }
+    @Test fun discardToPicker() {
+        fresh()
+        for (developer in listOf(false,true)) {
+            val fieldName = if (developer) "Project" else "Email or username"
+            startItem(if (developer) "Developer secret" else "Account","Brevo")
+            field(fieldName,"discard@example.test")
+            secret("discarded synthetic value")
+            rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            click("Keep editing")
+            rule.onNodeWithText("discard@example.test").assertExists()
+            icon("Back")
+            click("Discard changes")
+            rule.onNodeWithText("Choose a service").assertIsDisplayed()
+            rule.onNodeWithText("Search services").performTextInput("Render")
+            click("Render")
+            rule.onNodeWithText(if (developer) "New developer secret" else "New account").assertExists()
+            rule.onNodeWithText("discard@example.test").assertDoesNotExist()
+            rule.runOnIdle { assertTrue(inputs(rule.activity.window.decorView).single().text.isEmpty()) }
+            rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            click("Discard changes")
+            rule.onNodeWithText("Choose a service").assertIsDisplayed()
+            icon("Back")
+            rule.onNodeWithContentDescription("Add").assertIsDisplayed()
+            assertTrue(records.isEmpty())
+        }
+    }
     @Test fun backAndTheme() {
         fresh()
         action { set(Appearance(theme="Dark",dynamic=true,solid=true,reduced=true,seconds=30)) }
@@ -310,6 +338,8 @@ class FlowTest {
         rule.onNodeWithText("draft@example.test").assertExists()
         rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
         click("Discard changes")
+        rule.onNodeWithText("Choose a service").assertIsDisplayed()
+        icon("Back")
         assertTrue(records.isEmpty())
         action { set(Appearance(theme="Light",dynamic=true,seconds=30)); interact() }
         rule.activityRule.scenario.recreate()

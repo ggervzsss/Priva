@@ -23,11 +23,14 @@ internal class AccountGroups(records: List<Record>) {
     fun find(service: Service) = groups[service.groupKey()]
     fun groupOf(id: String) = membership[id]
 
-    // Favorites are also direct shortcuts above this list, even when every
-    // member is starred. Single favorites are already visible there.
-    fun browse(others: List<Record>): List<BrowseRow> = buildList {
-        for (item in others) if (item.id !in membership) add(BrowseRow.Single(item))
-        for (group in groups.values) add(BrowseRow.Group(group))
+    // Browse filters select whole services. Partial matches (search and the
+    // Favorites tab) always open an individual record and bypass grouping.
+    fun browse(records: List<Record>): List<BrowseRow> = buildList {
+        for (item in records) {
+            val group = membership[item.id]
+            if (group == null) add(BrowseRow.Single(item))
+            else if (group.members.first().id == item.id) add(BrowseRow.Group(group))
+        }
     }.sortedBy { it.title.lowercase() }
 }
 

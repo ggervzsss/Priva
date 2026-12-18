@@ -151,6 +151,90 @@ class HomeTest {
         rule.onNodeWithText("Copy password").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun organizedBrowse() {
+        val session = ViewModelProvider(rule.activity)[Session::class.java]
+        val demo = samples()
+        fun account(id: String, label: String) = Record(serviceId = id,serviceName = Catalog.all.getValue(id).name,
+            title = Catalog.all.getValue(id).name,identifier = "user@example.test",password = "test",label = label)
+        val cash = account("gcash","Wallet").copy(favorite = true)
+        val entries = demo.take(4) + listOf(cash,account("bpi","Savings"),account("github","Projects").copy(favorite = true),
+            account("discord","Gaming"),account("spotify","Music"),demo.last())
+        val data = mutableStateOf(Vault(entries))
+        val mode = mutableStateOf(Appearance("Light"))
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                val state = Ui(true,mode.value,vault = data.value)
+                CompositionLocalProvider(LocalSession provides session,LocalUi provides state) {
+                    PrivaTheme(state.appearance) { Surface(Modifier.fillMaxSize()) { Root() } }
+                }
+            }
+        }
+        val list = rule.onNode(hasScrollToIndexAction())
+        fun tab(label: String) = rule.onNode(hasText(label) and isSelectable())
+        fun section(label: String) = rule.onNode(hasText(label) and hasClickAction())
+        val star = rule.onNodeWithContentDescription("Favorites")
+        val all = tab("All")
+        val bounds = star.assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(all.assertIsSelected().getUnclippedBoundsInRoot().right <= bounds.left)
+        assertTrue(bounds.right <= tab("Accounts").getUnclippedBoundsInRoot().left)
+        star.performClick().assertIsSelected()
+        rule.onNodeWithText("Browse").assertDoesNotExist()
+        all.performClick().assertIsSelected()
+        val work = section("Accounts & work")
+        val banking = section("Banking & wallets")
+        work.assert(hasContentDescription("3 entries")).assertIsDisplayed()
+        render("organized")
+        work.performClick().assert(hasStateDescription("Collapsed"))
+        rule.onNodeWithContentDescription("2 accounts").assertDoesNotExist()
+        banking.performScrollTo().assert(hasContentDescription("2 entries"))
+        list.performScrollToNode(hasText("BPI"))
+        rule.onNodeWithText("BPI").assertIsDisplayed()
+        render("collapsed")
+        val accounts = tab("Accounts")
+        val selector = rule.onNode(hasText("All categories") and hasStateDescription("Collapsed"))
+        tab("Work").assertDoesNotExist()
+        accounts.performClick().assertIsSelected()
+        selector.performClick()
+        render("categories")
+        rule.onNode(hasText("Banking & wallets") and isSelectable()).performClick()
+        accounts.assertIsSelected()
+        rule.onNodeWithText("BPI").assertIsDisplayed().performClick()
+        rule.onNodeWithContentDescription("Back").performClick()
+        accounts.assertIsSelected().assertIsDisplayed()
+        rule.onNode(hasText("Banking & wallets") and hasStateDescription("Collapsed")).assertIsDisplayed()
+        rule.onNodeWithText("GCash").assertIsDisplayed()
+        rule.onNodeWithText("Google").assertDoesNotExist()
+        rule.runOnIdle { mode.value = Appearance("Dark") }
+        render("banking")
+        rule.onNodeWithContentDescription("Clear category").performClick()
+        selector.assertIsDisplayed()
+        all.performClick()
+        work.assert(hasStateDescription("Collapsed"))
+        list.performScrollToNode(hasText("Spotify"))
+        val before = rule.onNodeWithText("Spotify").getUnclippedBoundsInRoot().top
+        rule.onNode(hasSetTextAction()).performTextInput("gmail")
+        rule.onNode(hasSetTextAction()).performImeAction()
+        rule.onNodeWithText("Search results").assertIsDisplayed()
+        rule.onAllNodesWithText("Google").assertCountEquals(2)
+        work.assertDoesNotExist()
+        rule.onNodeWithContentDescription("Clear search").performClick()
+        assertEquals(before,rule.onNodeWithText("Spotify").getUnclippedBoundsInRoot().top)
+        list.performScrollToIndex(0)
+        work.assert(hasStateDescription("Collapsed")).performClick()
+        rule.onNodeWithContentDescription("2 accounts").assertIsDisplayed()
+        accounts.performClick()
+        selector.performClick()
+        rule.onNode(hasText("Banking & wallets") and isSelectable()).performClick()
+        rule.runOnIdle { data.value = Vault(demo) }
+        accounts.assertIsSelected()
+        selector.assertIsDisplayed()
+        rule.runOnIdle { data.value = Vault(demo.take(2)) }
+        selector.assertDoesNotExist()
+        accounts.assertIsSelected().assertIsDisplayed()
+        star.assertIsDisplayed()
+        rule.onNodeWithContentDescription("Add").assertIsDisplayed()
+    }
+
     @Test fun dockAndFavorites() {
         val session = ViewModelProvider(rule.activity)[Session::class.java]
         val mode = mutableStateOf(Appearance("Light"))
@@ -180,14 +264,14 @@ class HomeTest {
         val add = rule.onNodeWithContentDescription("Add")
         val search = rule.onNodeWithText("Search vault")
         val dockY = search.assertIsDisplayed().getUnclippedBoundsInRoot().top
-        assertTrue(dockY > rule.onNodeWithText("Google").getUnclippedBoundsInRoot().top)
+        assertTrue(dockY > rule.onAllNodesWithText("Google").onFirst().getUnclippedBoundsInRoot().top)
         add.assertIsDisplayed()
         render("light")
         rule.runOnIdle { mode.value = Appearance("Dark") }
         render("dark")
         rule.runOnIdle { mode.value = Appearance("Light",solid = true,reduced = true); scale.floatValue = 1.5f }
         render("large")
-        rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Staging"))
         rule.onNodeWithText("Staging").assertIsDisplayed()
         add.assertIsDisplayed()
         rule.runOnIdle { scale.floatValue = 2f; mode.value = Appearance("Dark",dynamic = true) }
@@ -205,7 +289,7 @@ class HomeTest {
         rule.onNodeWithContentDescription("Favorites").performClick()
         rule.onNodeWithText("Meralco").assertDoesNotExist()
         rule.onNodeWithText("All").performClick()
-        rule.onNodeWithText("Work").performClick()
+        rule.onAllNodes(hasText("Work") and hasText("GitHub")).onFirst().assertIsDisplayed().performClick()
         rule.onNodeWithContentDescription("Edit").assertIsDisplayed()
         rule.onNodeWithContentDescription("Back").performClick()
         rule.runOnIdle { data.value = Vault(entries + List(25) { Record(title = "Test $it",serviceId = "google") }) }

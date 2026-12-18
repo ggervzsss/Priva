@@ -100,7 +100,7 @@ import kotlinx.coroutines.delay
                             Text("Sign in with " + provider.service.name,style = type.titleMedium)
                         }
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp),color = colors.outlineVariant)
-                        ValueLine(provider.identityName,provider.identifier,"Copy sign-in identity for $account",null,::copy)
+                        ReferenceLine(provider.identityName,provider.identifier)
                         TextButton(onClick = { view(provider.id) },modifier = Modifier.padding(horizontal = 6.dp)) {
                             Text("View " + provider.service.name.removeSuffix(" account") + " account",Modifier.weight(1f))
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null)
@@ -109,8 +109,8 @@ import kotlinx.coroutines.delay
                 }
                 if (item.identifier.isNotEmpty()) item {
                     Panel {
-                        ValueLine(if (provider == null) "Email or username" else "Service username",
-                            item.identifier,"Copy identifier for $account",null,::copy)
+                        if (item.signIn == SignIn.Provider) ReferenceLine("Service username",item.identifier)
+                        else ValueLine("Email or username",item.identifier,"Copy identifier for $account",null,::copy)
                         if (item.signIn == SignIn.Password) {
                             HorizontalDivider(Modifier.padding(horizontal = 16.dp),color = colors.outlineVariant)
                             ValueLine("Password",item.password,"Copy password for $account","detail",::copy)
@@ -150,11 +150,9 @@ import kotlinx.coroutines.delay
                         if (valid == false) Problem("App missing or signature changed. Autofill is blocked.")
                     } }
                 } }
-                item.website?.let { site -> item { Panel { ValueLine("Website",site,"Copy website for $account",null,::copy) } } }
+                item.website?.let { site -> item { Panel { ReferenceLine("Website",site) } } }
                 item.notes?.let { notes -> item {
-                    Panel {
-                        Column(Modifier.padding(16.dp)) { Note("Notes"); Gap(4); Text(notes) }
-                    }
+                    Panel { ReferenceLine("Notes",notes) }
                 } }
             }
             if (reminder) item {
@@ -189,6 +187,16 @@ import kotlinx.coroutines.delay
                 }
             }
         }
+    }
+}
+
+// Descriptive fields never receive a clipboard callback. Linked credentials
+// are available from the provider's own account.
+@Composable private fun ReferenceLine(label: String, value: String) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Note(label)
+        Gap(4)
+        Text(value,style = type.bodyLarge)
     }
 }
 

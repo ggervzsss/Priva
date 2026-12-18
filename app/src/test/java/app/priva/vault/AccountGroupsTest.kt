@@ -17,7 +17,7 @@ class AccountGroupsTest {
         val records = listOf(lone,work,dev,personal)
         Vault(records).validate()
         val index = AccountGroups(records)
-        val rows = index.browse(records.filterNot { it.favorite })
+        val rows = index.browse(records)
         assertEquals(listOf("Checkout","GitHub","Google"),rows.map { it.title })
         assertNull(index.groupOf(dev.id))
         assertNull(index.groupOf(lone.id))

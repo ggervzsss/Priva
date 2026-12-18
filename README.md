@@ -1,6 +1,10 @@
-# Priva 1.4.4
+# Priva 1.5.1
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
+
+Version 1.5.1 (19) keeps All, the Favorites star, Accounts and Secrets in view. Choose **Accounts → All categories** to narrow logins when more than one category is available. For linked services, open the sign-in account to copy credentials. Websites and linked usernames stay visible as reference text. Discarding a new entry started from **Choose a service** returns to that picker with the draft cleared. [NOTE 12 examples](verification/organization/README.md#priva-151).
+
+Version 1.5.0 (18) introduced [Smart Vault Organization](verification/organization/README.md). Tap a heading in All or Accounts to fold that section. Favorites are shortcuts, so starred entries still appear in Browse. Search opens individual matches and clearing it returns to your place. Organization stays local to the unlocked session.
 
 Version 1.4.4 (17) records each passphrase attempt before checking it so an interruption cannot erase a guess. If Android cannot confirm a write, Priva asks you to check storage and retry. The [maintenance update](verification/maintenance/README.md) also updates the backup parser, Android libraries and build tools. Existing vaults and backups keep their encryption and file formats.
 
@@ -16,7 +20,7 @@ Version 1.3.1 (12) simplified the [account editor and app picker](verification/a
 
 Version 1.3.0 (11) added [Android Autofill and Credential Manager](verification/autofill/README.md) for passwords. Open **Settings → Autofill & passwords** to configure Android. Link an installed app or add the exact HTTPS login website to a password entry. Every fill requires a fresh unlock and account selection. App links require Priva 1.3.0 or later to restore.
 
-Version 1.2.0 (10) added [Smart Account Groups](verification/smart-groups/README.md). All and Accounts automatically group two or more accounts for the same service. Search results and favorites still open individual records. Switch to **Settings → Appearance → Show individual accounts** to return to a flat list.
+Version 1.2.0 (10) added [Smart Account Groups](verification/smart-groups/README.md). All and Accounts automatically group two or more accounts for the same service. Search results and favorites still open individual records. Switch to **Settings → Appearance → Show individual accounts** to see each account within its category.
 
 Version 1.1.0 (9) added [Linked Accounts](verification/linked-accounts/README.md). Choose **Sign in with another account** when adding or editing an account to record the exact identity you use for sign-in. Open that identity to see its services. Priva reads previous vaults and backups. Files with linked accounts, identities without passwords, websites or notes require 1.1.0 or later.
 

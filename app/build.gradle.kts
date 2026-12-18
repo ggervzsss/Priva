@@ -14,8 +14,8 @@ android {
         applicationId = "app.priva.vault"
         minSdk = 33
         targetSdk = 36
-        versionCode = 17
-        versionName = "1.4.4"
+        versionCode = 19
+        versionName = "1.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

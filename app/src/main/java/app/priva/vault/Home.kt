@@ -19,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
@@ -104,32 +106,95 @@ import androidx.compose.foundation.selection.selectableGroup
     }
 }
 
-@Composable private fun Filters(selected: Int, compact: Boolean, change: (Int) -> Unit) {
+@Composable private fun Filters(selected: VaultFilter, change: (VaultFilter) -> Unit) {
     val reduced = ui.appearance.reduced
     val motion = MaterialTheme.motionScheme
-    val scale = LocalDensity.current.fontScale
-    FlowRow(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 16.dp),
-        maxItemsInEachRow = if (compact) 2 else 4,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf("All","Accounts","Secrets","Favorites").forEachIndexed { i,text ->
-            val active = selected == i
-            val amount by animateFloatAsState(if (active) 1f else 0f,
-                if (reduced) snap() else motion.fastSpatialSpec(),label = "Tab indicator")
-            val tint by animateColorAsState(if (active) colors.primaryContainer else Color.Transparent,
-                if (reduced) snap() else motion.fastEffectsSpec(),label = "Tab tint")
-            val fg = if (active) colors.primary else colors.onSurfaceVariant
-            val minWidth = if (compact) 48 else when (i) { 1 -> 82; 2 -> 70; else -> 48 }
-            Box(Modifier.weight(if (compact) 1f else if (i == 1) 1.32f else if (i == 3) .7f else 1.1f)
-                .widthIn(min = (minWidth * scale.coerceAtLeast(1f)).dp).heightIn(min = 48.dp)
-                .clip(round).background(tint).selectable(active,role = Role.Tab) { change(i) },
-                contentAlignment = Alignment.Center) {
-                if (i == 3) Icon(if (active) Icons.Filled.Star else Icons.Outlined.StarOutline,text,Modifier.size(26.dp),tint = fg)
-                else Text(text,style = type.titleMedium,color = fg,modifier = Modifier.padding(vertical = 9.dp)
-                    .then(if (i == 2) Modifier.clearAndSetSemantics { contentDescription = "Developer secrets" } else Modifier))
-                if (amount > 0f) Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth((.86f*amount).coerceAtMost(1f))
-                    .height(4.dp).background(colors.primary,CircleShape))
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 8.dp)) {
+        // Keep all four destinations visible, including at large font sizes.
+        val wrap = maxWidth.value < 112f + 170f * LocalDensity.current.fontScale
+        FlowRow(Modifier.fillMaxWidth().selectableGroup(),maxItemsInEachRow = if (wrap) 2 else 4,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            VaultFilter.tabs.forEach { option ->
+                val weight = when {
+                    wrap -> 1f
+                    option == VaultFilter.Accounts -> 1.65f
+                    option == VaultFilter.Secrets -> 1.35f
+                    else -> 1f
+                }
+                val active = selected == option
+                val amount by animateFloatAsState(if (active) 1f else 0f,
+                    if (reduced) snap() else motion.fastSpatialSpec(),label = "Tab indicator")
+                val tint by animateColorAsState(if (active) colors.primaryContainer else Color.Transparent,
+                    if (reduced) snap() else motion.fastEffectsSpec(),label = "Tab tint")
+                val fg = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
+                Box(Modifier.weight(weight).heightIn(min = 48.dp)
+                    .clip(round).background(tint).selectable(active,role = Role.Tab) { change(option) },
+                    contentAlignment = Alignment.Center) {
+                    if (option == VaultFilter.Favorites)
+                        Icon(if (active) Icons.Filled.Star else Icons.Outlined.StarOutline,option.label,Modifier.size(26.dp),tint = fg)
+                    else Text(option.label,style = type.titleMedium,color = fg,modifier = Modifier.padding(horizontal = 2.dp,vertical = 10.dp)
+                        .then(if (option == VaultFilter.Secrets) Modifier.clearAndSetSemantics { contentDescription = option.title } else Modifier))
+                    if (amount > 0f) Spacer(Modifier.align(Alignment.BottomCenter).width(30.dp * amount.coerceAtMost(1f))
+                        .height(4.dp).background(colors.primary,CircleShape))
+                }
             }
         }
+    }
+}
+
+private val VaultFilter.categoryLabel get() = if (this == VaultFilter.Accounts) "All categories" else title
+
+@Composable private fun CategorySelector(filter: VaultFilter, expanded: Boolean, toggle: () -> Unit, reset: () -> Unit) {
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f,
+        if (ui.appearance.reduced) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),label = "Category selector")
+    Row(Modifier.padding(horizontal = edge,vertical = 4.dp).fillMaxWidth().frosted(round),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = 48.dp)
+            .clickable(role = Role.Button,onClickLabel = if (expanded) "Close categories" else "Choose category",onClick = toggle)
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+            .padding(horizontal = 14.dp,vertical = 10.dp),verticalAlignment = Alignment.CenterVertically) {
+            Text(filter.categoryLabel,Modifier.weight(1f),style = type.titleMedium,color = colors.onPrimaryContainer)
+            Icon(Icons.Outlined.KeyboardArrowDown,null,Modifier.rotate(rotation),tint = colors.primary)
+        }
+        if (filter != VaultFilter.Accounts) Action(Icons.Outlined.Close,"Clear category",click = reset)
+    }
+}
+
+@Composable private fun CategoryChoices(categories: List<VaultFilter>, filter: VaultFilter, choose: (VaultFilter) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = edge,vertical = 6.dp)) {
+        Panel {
+            Column(Modifier.selectableGroup()) {
+                for (option in listOf(VaultFilter.Accounts) + categories) {
+                    val active = option == filter
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        .selectable(active,role = Role.RadioButton) { choose(option) }
+                        .padding(horizontal = 16.dp,vertical = 12.dp),verticalAlignment = Alignment.CenterVertically) {
+                        Text(option.categoryLabel,Modifier.weight(1f),style = type.titleMedium,
+                            color = if (active) colors.primary else colors.onSurface)
+                        if (active) Icon(Icons.Outlined.Check,null,tint = colors.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun SectionHeader(section: BrowseSection, folded: Boolean, modifier: Modifier, toggle: () -> Unit) {
+    val rotation by animateFloatAsState(if (folded) -90f else 0f,
+        if (ui.appearance.reduced) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),label = "Section disclosure")
+    Row(modifier.padding(horizontal = 12.dp).fillMaxWidth().heightIn(min = 48.dp)
+        .clip(round).clickable(role = Role.Button,onClickLabel = if (folded) "Expand" else "Collapse",onClick = toggle)
+        .semantics {
+            heading()
+            stateDescription = if (folded) "Collapsed" else "Expanded"
+        }.padding(horizontal = 8.dp,vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),verticalAlignment = Alignment.CenterVertically) {
+        Text(section.category.title,Modifier.weight(1f),style = type.titleMedium)
+        val count = section.count
+        Text(count.toString(),Modifier.clearAndSetSemantics {
+            contentDescription = if (count == 1) "1 entry" else "$count entries"
+        },style = type.labelLarge,color = colors.onSurfaceVariant)
+        Icon(Icons.Outlined.KeyboardArrowDown,null,Modifier.size(22.dp).rotate(rotation),tint = colors.onSurfaceVariant)
     }
 }
 
@@ -176,16 +241,27 @@ import androidx.compose.foundation.selection.selectableGroup
 }
 
 @Composable internal fun Home(
-    v: Vault, groups: AccountGroups, showGroup: (Service) -> Unit, list: Pair<List<Record>,List<Record>>,
-    query: String, search: (String) -> Unit, filter: Int, change: (Int) -> Unit,
+    v: Vault, groups: AccountGroups, showGroup: (Service) -> Unit, browse: VaultBrowse,
+    query: String, search: (String) -> Unit, filter: VaultFilter, categories: List<VaultFilter>,
+    change: (VaultFilter) -> Unit, collapsed: Set<VaultFilter>, toggle: (VaultFilter) -> Unit,
     selected: String?, add: () -> Unit, go: (String) -> Unit, open: (String) -> Unit
 ) {
     val session = vm
     val activity = LocalActivity.current as MainActivity
     val byId = groups.byId
-    val scroll = key(filter,query.isNotBlank()) { rememberLazyListState() }
-    val grouped = ui.appearance.groupAccounts && filter in 0..1 && query.isBlank()
-    LaunchedEffect(query) { if (query.isNotBlank()) scroll.scrollToItem(0) }
+    val canChoose = filter.tab == VaultFilter.Accounts && categories.size > 1
+    var choosing by remember(filter,categories,query) { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    fun select(option: VaultFilter) {
+        choosing = false
+        change(option)
+    }
+    BackHandler(enabled = choosing && !LocalModalBlocked.current) { choosing = false }
+    // Clearing search restores the browse position even after opening a result.
+    val browseScroll = key(filter) { rememberLazyListState() }
+    val searchScroll = rememberLazyListState()
+    val scroll = if (query.isBlank()) browseScroll else searchScroll
+    LaunchedEffect(query,filter) { if (query.isNotBlank()) searchScroll.scrollToItem(0) }
     Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally) {
         Glass {
             Spacer(Modifier.width(10.dp))
@@ -198,75 +274,73 @@ import androidx.compose.foundation.selection.selectableGroup
             Spacer(Modifier.width(8.dp))
             Action(Icons.Outlined.Settings,"Settings") { go("settings") }
         }
+        Filters(filter.tab,::select)
+        if (canChoose) CategorySelector(filter,choosing,toggle = {
+            focus.clearFocus()
+            choosing = !choosing
+        },reset = { select(VaultFilter.Accounts) })
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            if (choosing) {
+                CategoryChoices(categories,filter,::select)
+                return@BoxWithConstraints
+            }
             val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             val columns = ((maxWidth.value - 32f) / (104f * scale)).toInt().coerceIn(1,5)
-            // Keep a provider's services together during search, even if some are starred.
-            val (favorites,others,viaProvider) = remember(list,query,byId) {
-                val q = query.trim().lowercase()
-                if (q.isEmpty()) Triple(list.first,list.second,emptyList<Record>())
-                else {
-                    val (via,direct) = (list.first + list.second).partition {
-                        byId[it.providerId]?.let { p -> session.matches(p,q) } == true
+            val favorites = browse.shortcuts
+            val sectioned = filter == VaultFilter.All || filter == VaultFilter.Accounts
+            val reduced = ui.appearance.reduced
+            key(filter,query.isNotBlank()) {
+                LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(bottom = 12.dp)) {
+                    if (browse.empty) item("empty") {
+                        val empty = v.records.isEmpty()
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp,vertical = 44.dp),horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(if (empty) Icons.Outlined.Key else Icons.Outlined.SearchOff,null,Modifier.size(54.dp),tint = colors.primary)
+                            Gap(16)
+                            Text(if (empty) "Save your first login or API key." else "No matching items",
+                                style = type.headlineSmall,textAlign = TextAlign.Center)
+                            Gap(10)
+                            if (empty) TextButton(onClick = { activity.pick() }) { Text("Restore backup") }
+                            else TextButton(onClick = { search(""); change(VaultFilter.All) }) { Text("Clear filters") }
+                        }
                     }
-                    if (via.isEmpty()) Triple(list.first,list.second,emptyList<Record>())
-                    else Triple(emptyList<Record>(),direct,via.sortedBy { it.title.lowercase() })
-                }
-            }
-            val rows = remember(groups,others,grouped) {
-                if (grouped) groups.browse(others) else others.map { BrowseRow.Single(it) }
-            }
-            val compact = maxWidth.value < 32f + 275f * scale
-            LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(top = 12.dp,bottom = 12.dp)) {
-                item("filters") { Filters(filter,compact,change) }
-                if (favorites.isEmpty() && rows.isEmpty() && viaProvider.isEmpty()) item("empty") {
-                    val empty = v.records.isEmpty()
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp,vertical = 44.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(if (empty) Icons.Outlined.Key else Icons.Outlined.SearchOff,null,Modifier.size(54.dp),tint = colors.primary)
-                        Gap(16)
-                        Text(if (empty) "Save your first login or API key." else "No matching items",
-                            style = type.headlineSmall,textAlign = TextAlign.Center)
-                        Gap(10)
-                        if (empty) TextButton(onClick = { activity.pick() }) { Text("Restore backup") }
-                        else TextButton(onClick = { search(""); change(0) }) { Text("Clear filters") }
-                    }
-                }
-                if (favorites.isNotEmpty()) {
-                    item("pinned") { VaultHeading("Favorites") }
-                    items((favorites.size + columns - 1) / columns) { row ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                            repeat(columns) { col ->
-                                val record = favorites.getOrNull(row * columns + col)
-                                if (record == null) Spacer(Modifier.weight(1f))
-                                else key(record.id) { Favorite(record,byId[record.providerId],
-                                    groups.groupOf(record.id) != null,record.id == selected,Modifier.weight(1f),open) }
+                    if (favorites.isNotEmpty()) {
+                        item("pinned") { VaultHeading("Favorites") }
+                        items((favorites.size + columns - 1) / columns) { row ->
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                repeat(columns) { col ->
+                                    val record = favorites.getOrNull(row * columns + col)
+                                    if (record == null) Spacer(Modifier.weight(1f))
+                                    else key(record.id) { Favorite(record,byId[record.providerId],
+                                        groups.groupOf(record.id) != null,record.id == selected,Modifier.weight(1f),open) }
+                                }
                             }
                         }
                     }
-                }
-                if (rows.isNotEmpty()) {
-                    item("items") { VaultHeading(when {
-                        viaProvider.isNotEmpty() -> "Matches"
-                        grouped && rows.any { it is BrowseRow.Group } && favorites.isNotEmpty() -> "Browse"
-                        favorites.isNotEmpty() -> "Other items"
-                        filter == 1 -> "Accounts"
-                        filter == 2 -> "Developer secrets"
-                        else -> "All items"
-                    }) }
-                    items(rows,key = { it.key }) { row ->
-                        val animation = if (ui.appearance.reduced) Modifier else Modifier.animateItem()
-                        when (row) {
-                            is BrowseRow.Single -> RecordRow(row.item,byId[row.item.providerId],row.item.id == selected,animation,open)
-                            is BrowseRow.Group -> GroupRow(row.group,selected != null && groups.groupOf(selected) == row.group,
-                                animation,showGroup)
+                    if (!canChoose && browse.sections.isNotEmpty()) item("items") { VaultHeading(filter.title) }
+                    for (section in browse.sections) {
+                        val category = section.category
+                        val folded = sectioned && category in collapsed
+                        if (sectioned) item("section/${category.name}") {
+                            SectionHeader(section,folded,if (reduced) Modifier else Modifier.animateItem()) { toggle(category) }
+                        }
+                        if (!folded) items(section.rows,key = { it.key }) { row ->
+                            val animation = if (reduced) Modifier else Modifier.animateItem()
+                            when (row) {
+                                is BrowseRow.Single -> RecordRow(row.item,byId[row.item.providerId],row.item.id == selected,animation,open)
+                                is BrowseRow.Group -> GroupRow(row.group,selected != null && groups.groupOf(selected) == row.group,
+                                    animation,showGroup)
+                            }
                         }
                     }
-                }
-                if (viaProvider.isNotEmpty()) {
-                    item("linked") { VaultHeading("Linked services") }
-                    items(viaProvider,key = { it.id }) { item ->
-                        RecordRow(item,byId[item.providerId],item.id == selected,Modifier,open)
+                    fun results(title: String, records: List<Record>) {
+                        if (records.isEmpty()) return
+                        item(title) { VaultHeading(title) }
+                        items(records,key = { it.id }) { item ->
+                            RecordRow(item,byId[item.providerId],item.id == selected,Modifier,open)
+                        }
                     }
+                    results("Search results",browse.matches)
+                    results("Linked services",browse.linked)
                 }
             }
         }
@@ -275,6 +349,6 @@ import androidx.compose.foundation.selection.selectableGroup
 }
 
 @Composable private fun VaultHeading(title: String) {
-    Text(title,Modifier.padding(start = edge,end = edge,top = 20.dp,bottom = 10.dp)
+    Text(title,Modifier.padding(start = edge,end = edge,top = 10.dp,bottom = 6.dp)
         .semantics { heading() },style = type.headlineSmall)
 }

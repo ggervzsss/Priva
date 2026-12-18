@@ -54,7 +54,7 @@ import androidx.compose.foundation.selection.selectable
                     } else Problem("Use up to 80 characters for a custom name.")
                 } else Note("Search or enter a custom service name.")
             }
-            visible.groupBy { it.category }.forEach { (name,items) ->
+            visible.groupBy { it.category.title }.forEach { (name,items) ->
                 item { Heading(name) }
                 items(items.chunked(columns)) { row ->
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max),horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -79,6 +79,27 @@ private val environments = listOf("Development","Test","Staging","Production")
 @Composable internal fun Editor(
     existing: Record?, dev: Boolean, back: () -> Unit, open: (String) -> Unit,
     ask: (ConfirmationDialog) -> Unit, initialProvider: Record? = null, initialService: Service? = null
+) {
+    // Only flows that began with a service picker have a picker to return to.
+    // Replace the entire form so a second selection inherits no draft or pending identity.
+    if (existing == null && initialService == null) {
+        var attempt by remember { mutableIntStateOf(0) }
+        val session = vm
+        Step(attempt,back = true) {
+            EditorDraft(null,dev,back,open,ask,initialProvider,null,discard = {
+                session.error(null)
+                attempt++
+            })
+        }
+    } else {
+        EditorDraft(existing,dev,back,open,ask,initialProvider,initialService,discard = back)
+    }
+}
+
+@Composable private fun EditorDraft(
+    existing: Record?, dev: Boolean, back: () -> Unit, open: (String) -> Unit,
+    ask: (ConfirmationDialog) -> Unit, initialProvider: Record?, initialService: Service?,
+    discard: () -> Unit
 ) {
     val first = remember {
         when {
@@ -126,7 +147,7 @@ private val environments = listOf("Development","Test","Staging","Production")
             choosingProvider -> choosingProvider = false
             picker && draft.serviceId.isNotEmpty() -> picker = false
             first != draft -> ask(ConfirmationDialog("Discard changes?","Your unsaved changes will be lost.",
-                "Discard changes","Keep editing",danger = true,accept = back))
+                "Discard changes","Keep editing",danger = true,accept = discard))
             else -> back()
         }
     }

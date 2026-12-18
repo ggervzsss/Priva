@@ -149,7 +149,7 @@ Use Android’s default Material sans for body and labels. Body large carries va
 
 ## Layout
 
-Use a 20 dp content inset. Keep 14 dp between the service mark and text. Let captions, tags and filter groups wrap as text grows. Give icon actions and filters at least 48 dp in each direction.
+Use a 20 dp content inset. Keep 14 dp between the service mark and text. Let captions and tags wrap as text grows. Keep all four Home tabs visible. Use two rows at large text sizes or narrow widths. Give icon actions and filters at least 48 dp in each direction.
 
 - At 700 dp, welcome places the shield and introduction beside the actions.
 - At 840 dp, a populated vault splits into list and detail panes with weights of 1 and 1.1. A new vault stays in one centered column up to 580 dp wide. A filtered list with no matches keeps both panes and offers Clear filters.
@@ -169,9 +169,10 @@ Panels, fields and full-width actions share rounded corners (16 dp). Group rows 
 
 - **Top bar** pairs the shield and name with Lock and Settings. Interior pages use Back, a flexible title and contextual actions.
 - **Actions** use a filled button for the main task, an outline for alternatives and a text button for contextual actions. Disable form actions while busy. Add floats at the trailing bottom edge of the list.
-- **Search and filters** show Clear search when a query exists. A tinted pill marks the selected filter. The Favorites star fills when selected.
-- **Records** use a service monogram (40 dp in lists, 56 dp in detail) with a 34% corner radius. A filled star marks a favorite. Keep its caption when it moves to the first group.
-- **Fields** use an outline that thickens from 1 to 2 dp on focus. Show errors beside the affected field. In detail, mask hidden values with eight dots and give each value its own copy action.
+- **Search and filters** show Clear search when a query exists. A cobalt underline and frost tint mark the selected filter. Keep All, Favorites, Accounts and Secrets below the top bar while the list scrolls. In Accounts, show a frosted category selector when two or more categories contain logins. Keep Accounts selected as the user narrows the list. All opens by default. The Favorites star fills when selected.
+- **Browse** groups rows beneath collapsible category headings. Align each Manrope title with the leading edge of the rows. Place a quiet entry count and rotating disclosure arrow at the trailing edge. Reserve service artwork for records and shortcuts. Keep rows on opaque surfaces. Count individual entries inside service groups. A single category filter shows its entries directly.
+- **Records** use a service monogram (40 dp in lists, 56 dp in detail) with a 34% corner radius. A filled star marks a favorite. Keep its caption in the shortcut grid and keep the original entry in Browse.
+- **Fields** use an outline that thickens from 1 to 2 dp on focus. Show errors beside the affected field. Mask hidden values with eight dots. Provide Copy on the account’s own sign-in identifier and password, the generator and each developer variable name and value. Present websites and linked-service details as text. Link directly to the sign-in account.
 - **Motion** uses a spring for filter tint and animates list changes. Reduce motion switches filters instantly, removes row animation and opens Add in a dialog in place of a sheet.
 
 ## Do's and Don'ts

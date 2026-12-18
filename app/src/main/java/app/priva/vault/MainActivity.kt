@@ -307,7 +307,12 @@ abstract class SecureActivity : ComponentActivity() {
         onDispose { nav.removeOnDestinationChangedListener(listener); session.detail = null }
     }
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableIntStateOf(0) }
+    // Keep all organization state inside the unlocked navigation session.
+    val categories = remember(groups) { VaultFilter.accountCategories(v.records) }
+    var selection by remember { mutableStateOf(VaultFilter.All) }
+    val filter = selection.resolve(categories)
+    LaunchedEffect(selection,filter) { if (selection != filter) selection = filter }
+    var collapsed by remember { mutableStateOf(emptySet<VaultFilter>()) }
     val startId = ui.returnId
     fun go(route: String) {
         if (route == "generator") prepareModal() else session.hide()
@@ -348,17 +353,13 @@ abstract class SecureActivity : ComponentActivity() {
     }
     LaunchedEffect(Unit) { if (startId != null && nav.currentDestination?.route == "home") go("detail/$startId") }
     val wide = LocalWindowInfo.current.containerDpSize.width >= 840.dp
-    val results = remember(v.records,query,filter) {
-        val q = query.trim().lowercase()
-        v.records.filter { session.matches(it,q) && when (filter) {
-            1 -> !it.dev
-            2 -> it.dev
-            3 -> it.favorite
-            else -> true
-        } }.sortedBy { it.title.lowercase() }.partition { it.favorite }
+    val grouped = ui.appearance.groupAccounts
+    val results = remember(groups,query,filter,grouped) {
+        groups.organize(filter,grouped,query,session::matches)
     }
     @Composable fun ListPane(selected: String? = null) {
-        Home(v,groups,::showGroup,results,query,{ query = it },filter,{ filter = it },selected,{
+        Home(v,groups,::showGroup,results,query,{ query = it },filter,categories,{ selection = it },
+            collapsed,{ collapsed = if (it in collapsed) collapsed - it else collapsed + it },selected,{
             prepareModal()
             sheet.targetState = true
         },::go,::open)
@@ -384,7 +385,7 @@ abstract class SecureActivity : ComponentActivity() {
                                 Box(Modifier.weight(1.1f).fillMaxHeight(),contentAlignment = Alignment.Center) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Mark(60.dp); Gap()
-                                        if (results.first.isEmpty() && results.second.isEmpty()) {
+                                        if (results.empty) {
                                             Text("No item selected", style = type.headlineSmall)
                                             Note("Change your search or clear the filters.")
                                         } else {

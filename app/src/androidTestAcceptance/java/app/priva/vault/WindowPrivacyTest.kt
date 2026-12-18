@@ -27,6 +27,11 @@ class WindowPrivacyTest {
     private val root get() = rule.activity.findViewById<ViewGroup>(android.R.id.content)
     private val cover get() = (0 until root.childCount).map(root::getChildAt).filterIsInstance<PrivacyCover>().single()
     private fun icon(name: String) = rule.onNodeWithContentDescription(name).performClick()
+    // A lone favorite is also present in its Browse section.
+    private fun openPersonalShortcut() {
+        rule.onAllNodes(hasText("Personal") and hasClickAction()).onFirst().assertIsDisplayed().performClick()
+        action {}
+    }
     private fun choose(text: String) = rule.onNode(hasText(text) and hasClickAction()).performClick()
     private fun action(block: Session.() -> Unit) {
         rule.runOnIdle { session.block() }
@@ -103,7 +108,7 @@ class WindowPrivacyTest {
         render("provider")
         icon("Back")
         icon("Back")
-        tap("Personal")
+        openPersonalShortcut()
         icon("Edit")
         render("edit")
         rule.onNode(hasStateDescription("Collapsed") and hasText("Password")).performClick()
@@ -160,7 +165,7 @@ class WindowPrivacyTest {
         val record = samples().first().copy(title = "Custom title",appPin = requireNotNull(context.installedPin("app.priva.testlogin")))
         action { save(record,false) {} }
         action { dismiss(); clearFeedback() }
-        tap("Personal")
+        openPersonalShortcut()
         icon("Edit")
         rule.onNode(hasText("Title") and hasSetTextAction()).assertTextContains(record.title)
         rule.onNodeWithText("Identity only").assertDoesNotExist()
@@ -216,12 +221,12 @@ class WindowPrivacyTest {
         action { dismiss(); clearFeedback() }
         rule.onNodeWithText(work.identifier).assertDoesNotExist()
         render("grouphome")
-        tap("Personal")
+        openPersonalShortcut()
         assertEquals(personal.id,session.detail)
         icon("Back")
         icon("Favorites")
         rule.onNodeWithContentDescription("3 accounts").assertDoesNotExist()
-        tap("Work")
+        rule.onNode(hasText("Work") and hasText("Google")).performClick()
         assertEquals(work.id,session.detail)
         icon("Back")
         tap("Accounts")
@@ -245,6 +250,7 @@ class WindowPrivacyTest {
         icon("Back")
         rule.onNodeWithText("University").assertExists()
         icon("Back")
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("2 accounts"))
         icon("2 accounts")
         action { set(Appearance("Dark",reduced = true)); clearFeedback() }
         render("grouplinked")
@@ -279,7 +285,7 @@ class WindowPrivacyTest {
         rule.onNode(hasSetTextAction()).performImeAction()
         rule.onNodeWithContentDescription("3 accounts").assertDoesNotExist()
         rule.onNodeWithText("Linked services").assertExists()
-        tap("Work")
+        rule.onNode(hasText("Work") and hasText("Google")).performClick()
         assertEquals(work.id,session.detail)
         icon("Back")
         icon("Clear search")
@@ -289,11 +295,20 @@ class WindowPrivacyTest {
         assertFalse(session.now.appearance.groupAccounts)
         icon("Back")
         icon("Back")
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("University"))
         tap("University")
         assertEquals(school.id,session.detail)
         icon("Back")
+        tap("Accounts")
+        tap("All categories")
+        rule.onNode(hasText("Developer tools") and isSelectable()).performScrollTo().performClick()
+        rule.onNodeWithText("Accounts").assertIsSelected()
+        rule.onNodeWithContentDescription("Clear category").assertIsDisplayed()
         icon("Lock now")
         assertNull(session.now.vault)
+        action { unlock(TEST_KEY) }
+        rule.onNodeWithText("All").assertIsSelected()
+        icon("Lock now")
     }
 
     @Test fun groupsRestart() {
@@ -347,10 +362,21 @@ class WindowPrivacyTest {
         assertTrue(renderAccount.password.isEmpty())
         rule.onNodeWithContentDescription("Reveal Password").assertDoesNotExist()
         rule.onNodeWithText(work.identifier).assertExists()
+        rule.onNodeWithText("studio-dev").assertIsDisplayed()
+        rule.onNodeWithText("Website").assertExists()
+        rule.onAllNodes(hasContentDescription("Copy ",substring = true)).assertCountEquals(0)
         render("linkedservice")
         tap("View Google account")
         rule.onNodeWithText("No password saved").assertExists()
-        startService("Vercel",true)
+        rule.onNode(hasContentDescription("Copy identifier for Google",substring = true)).assertIsDisplayed()
+        startService("Render",true)
+        field("Service username (optional)","discard-me")
+        icon("Back")
+        tap("Discard changes")
+        rule.onNodeWithText("Choose a service").assertIsDisplayed()
+        rule.onNodeWithText("Search services").performTextInput("Vercel")
+        tap("Vercel")
+        rule.onNodeWithText("discard-me").assertDoesNotExist()
         tap("Save")
         assertEquals(2,session.now.vault!!.dependents(work.id).size)
         icon("Add to favorites")
@@ -421,7 +447,12 @@ class WindowPrivacyTest {
         icon("Back")
         tap("Discard changes")
         assertEquals(listOf(google),session.now.vault!!.records)
-        startService("Render")
+        rule.onNodeWithText("Choose a service").assertIsDisplayed()
+        rule.onNodeWithText("Search services").performTextInput("Render")
+        tap("Render")
+        rule.onNodeWithText("Studio SSO").assertDoesNotExist()
+        chooseMethod("Sign in with another account")
+        tap("Choose an account")
         rule.onNodeWithText("Search accounts or providers").performTextInput("Studio SSO")
         tap("Use “Studio SSO”")
         field("Email or username","qa-user")
@@ -429,7 +460,7 @@ class WindowPrivacyTest {
         tap("Save")
         rule.onNodeWithText("Sign in with Studio SSO").assertExists()
         icon("Back")
-        tap("Personal")
+        openPersonalShortcut()
         icon("Edit")
         chooseMethod("Sign in with another account")
         tap("Choose an account")
@@ -526,10 +557,14 @@ class WindowPrivacyTest {
         action { set(Appearance("Light")) }
         action { create(TEST_KEY) }
         action { dismiss() }
-        val original = samples().first()
+        val original = samples().first().copy(website = "https://example.test")
         action { save(original,false) {} }
         action { dismiss(); clearFeedback() }
-        tap("Personal")
+        openPersonalShortcut()
+        rule.onNodeWithContentDescription("Copy identifier for Google, Personal").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Copy password for Google, Personal").assertIsDisplayed()
+        rule.onNodeWithText("Website").assertExists()
+        rule.onAllNodes(hasContentDescription("Copy ",substring = true)).assertCountEquals(2)
         icon("Edit")
         rule.onNodeWithText("Generate password").assertDoesNotExist()
         rule.onNodeWithText("Password generator").assertDoesNotExist()
@@ -556,7 +591,7 @@ class WindowPrivacyTest {
         render("inactivity")
         icon("Back")
         icon("Back")
-        tap("Personal")
+        openPersonalShortcut()
         icon("Edit")
         field("Account nickname (optional)","Unsaved nickname")
         icon("Reveal Password")
@@ -668,7 +703,9 @@ class WindowPrivacyTest {
         icon("Back")
         render("discard",dialog = true)
         choose("Discard changes")
-        choose("Personal")
+        rule.onNodeWithText("Choose a service").assertIsDisplayed()
+        icon("Back")
+        openPersonalShortcut()
         render("detail")
         icon("Reveal Password")
         assertNotNull(session.now.reveal)
@@ -869,8 +906,10 @@ class WindowPrivacyTest {
             choose("Keep editing")
             icon("Back")
             choose("Discard changes")
+            rule.onNodeWithText("Choose a service").assertIsDisplayed()
         }
-        choose("Personal")
+        icon("Back")
+        openPersonalShortcut()
         trace.measure("First copy") {
             repeat(2) {
                 icon("Reveal Password")
@@ -895,7 +934,7 @@ class WindowPrivacyTest {
         action { create(TEST_KEY) }
         action { dismiss() }
         action { save(samples().first(),false) {} }
-        choose("Personal")
+        openPersonalShortcut()
         val trace = WindowTrace(rule)
         trace.measure("Reduced motion") {
             choose("Delete account")
