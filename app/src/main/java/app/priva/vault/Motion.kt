@@ -9,14 +9,24 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEvent
+import kotlin.math.abs
 
 // A short shared-axis shift leaves the glass canvas stationary. Fade the old
 // labels out early to avoid superimposing two screens of text.
 internal class PageMotion(private val distance: Int, private val reduced: Boolean) {
-    fun enter(back: Boolean = false): EnterTransition {
+    // NavHost drives progress and cancellation. Mirror the shared axis for a
+    // physical edge swipe, and keep the layout direction for taps and keys.
+    private fun shift(edge: Int) = when (edge) {
+        NavigationEvent.EDGE_LEFT -> abs(distance)
+        NavigationEvent.EDGE_RIGHT -> -abs(distance)
+        else -> distance
+    }
+
+    fun enter(back: Boolean = false, edge: Int = NavigationEvent.EDGE_NONE): EnterTransition {
         if (reduced) return EnterTransition.None
         return slideInHorizontally(tween(230,easing = LinearOutSlowInEasing)) {
-            if (back) -distance else distance
+            if (back) -shift(edge) else distance
         } + fadeIn(tween(165,delayMillis = 18,easing = LinearOutSlowInEasing))
     }
 
@@ -29,10 +39,10 @@ internal class PageMotion(private val distance: Int, private val reduced: Boolea
         }
     }
 
-    fun exit(back: Boolean = false): ExitTransition {
+    fun exit(back: Boolean = false, edge: Int = NavigationEvent.EDGE_NONE): ExitTransition {
         if (reduced) return ExitTransition.None
         return slideOutHorizontally(tween(165)) {
-            if (back) distance / 2 else -distance / 2
+            if (back) shift(edge) / 2 else -distance / 2
         } + fadeOut(tween(110))
     }
 }

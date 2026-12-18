@@ -47,7 +47,7 @@ import kotlinx.coroutines.delay
     }
 }
 
-@Composable internal fun Working(operation: Operation) {
+@Composable internal fun BoxScope.Working(operation: Operation, aboveDock: Boolean) {
     if (operation == Operation.Prompt || operation == Operation.BiometricOpen) return
     // Block input immediately, but don't flash a placeholder on a fast write.
     var show by remember(operation) { mutableStateOf(false) }
@@ -58,9 +58,6 @@ import kotlinx.coroutines.delay
             Box(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(edge)) { LoadingRows(operation.label) }
         }
     } else {
-        Box(Modifier.fillMaxWidth().padding(12.dp),contentAlignment = Alignment.TopCenter) {
-            Text(operation.label,Modifier.frosted(round).padding(horizontal = 20.dp,vertical = 14.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },style = type.titleMedium,color = colors.onPrimaryContainer)
-        }
+        ToastCard(operation.label,aboveDock,Modifier.align(Alignment.BottomCenter),progress = true)
     }
 }

@@ -171,7 +171,7 @@ class HomeTest {
         val step = mutableIntStateOf(0)
         rule.runOnUiThread {
             rule.activity.setContent {
-                val state = Ui(true,mode.value)
+                val state = Ui(true,mode.value,operation = if (step.intValue == 1) Operation.Open else null)
                 CompositionLocalProvider(LocalSession provides session, LocalUi provides state,
                     LocalDensity provides Density(LocalDensity.current.density,scale.floatValue)) {
                     PrivaTheme(state.appearance) {
@@ -185,7 +185,7 @@ class HomeTest {
                                             LoadingRows("Loading installed apps",apps = true)
                                         }
                                     }
-                                    1 -> Working(Operation.Open)
+                                    1 -> Unit
                                     else -> GeneratorPage(back = {},ask = {})
                                 }
                             }

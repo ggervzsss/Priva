@@ -175,6 +175,8 @@ Panels, fields and full-width actions share rounded corners (16 dp). Group rows 
 - **Records** use a service monogram (40 dp in lists, 56 dp in detail) with a 34% corner radius. A filled star marks a favorite. Keep its caption in the shortcut grid and keep the original entry in Browse.
 - **Fields** use an outline that thickens from 1 to 2 dp on focus. Show errors beside the affected field. Mask hidden values with eight dots. Provide Copy on the account’s own sign-in identifier and password, the generator and each developer variable name and value. Present websites and linked-service details as text. Link directly to the sign-in account.
 - **Motion** uses a spring for filter tint and animates list changes. When a new form replaces the previous step immediately, slide it 16 dp into place at full opacity. Reserve overlapping fades for page changes where the outgoing page is still visible. Reduce motion switches filters instantly, removes row animation and opens Add in a dialog in place of a sheet.
+- **Feedback** appears in a single bottom overlay inside the secure window. Keep the header, list position and input layout steady. Use the inverse surface, a tonal check or warning icon and a 48 dp close target for warnings and longer notices. Leave space above the dock and keyboard. Keep authentication guidance and field validation next to the relevant controls.
+- **Back navigation** keeps the glass background still and both pages at full size. Fade the outgoing page as it moves 16 dp and bring the previous page in from 32 dp away. Orient the slide to the swipe edge for gestures and the layout direction for buttons. Let Android drive progress and cancellation. Skip the slide and fade when Reduce motion is on.
 
 ## Do's and Don'ts
 

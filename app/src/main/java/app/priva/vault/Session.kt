@@ -216,8 +216,14 @@ class Session internal constructor(app: Application, private val copies: Copies)
     fun error(s: String?, target: ErrorTarget = ErrorTarget.Page) {
         state.value = now.copy(error = s,errorTarget = target,feedback = if (s == null) now.feedback else null)
     }
-    internal fun dismissBanner() {
-        if (now.issue(ErrorTarget.Page) != null) error(null) else state.value = now.copy(notice = null)
+    internal fun dismissToast(message: ToastMessage) {
+        // A timeout or an outgoing close button must not dismiss its replacement.
+        if (now.toast != message) return
+        when {
+            message.error -> error(null)
+            message.feedback != null -> clearFeedback()
+            else -> state.value = now.copy(notice = null)
+        }
     }
     internal fun declineBiometrics() { state.value = now.copy(offerBio = false) }
     fun dismiss() {

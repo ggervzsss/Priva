@@ -222,27 +222,24 @@ abstract class SecureActivity : ComponentActivity() {
     }
 }
 
-@Composable internal fun ScreenFrame(blocked: Boolean = false, content: @Composable () -> Unit) {
-    val s = ui
-    val session = vm
+@Composable internal fun ScreenFrame(
+    blocked: Boolean = false, aboveDock: Boolean = false, content: @Composable () -> Unit
+) {
+    val state = ui
     val shield = if (blocked) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
         else Modifier
-    Column(shield.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val error = s.issue(ErrorTarget.Page)
-        (error ?: s.notice)?.let { message ->
-            StatusBanner(message,error != null,session::dismissBanner)
+    // Feedback is a sibling of the entire page. Its size never enters page layout.
+    Box(shield.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Box(if (!state.busy) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }) {
+            CompositionLocalProvider(LocalModalBlocked provides (blocked || state.busy),content = content)
         }
-        Box(Modifier.weight(1f)) {
-            val operation = s.operation
-            Box(if (operation == null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }) {
-                CompositionLocalProvider(LocalModalBlocked provides (blocked || s.busy),content = content)
-            }
-            if (operation != null) {
-                Box(Modifier.matchParentSize().clickable(interactionSource = null,indication = null) {}
-                    .clearAndSetSemantics { })
-                Working(operation)
-                BackHandler {}
-            }
+        if (state.operation != null) {
+            Box(Modifier.matchParentSize().clickable(interactionSource = null,indication = null) {}
+                .clearAndSetSemantics { })
+            Working(state.operation,aboveDock)
+            BackHandler {}
+        } else if (!blocked) {
+            key(state.generation) { FeedbackHost(aboveDock) }
         }
     }
 }
@@ -297,7 +294,13 @@ abstract class SecureActivity : ComponentActivity() {
     // An outgoing destination stays composed until the transition ends.
     // Track the actual route, so its disposal cannot clear a newer detail.
     DisposableEffect(nav) {
-        val listener = NavController.OnDestinationChangedListener { _,destination,args ->
+        var previous = nav.currentBackStackEntry
+        val listener = NavController.OnDestinationChangedListener { controller,destination,args ->
+            // Clear page errors on committed moves, including system Back. A
+            // cancelled preview and the initial listener callback keep them.
+            val current = controller.currentBackStackEntry
+            if (previous != null && previous !== current) session.error(null)
+            previous = current
             pending = null
             if (destination.route == "home") activeService = null
             session.hide()
@@ -325,7 +328,6 @@ abstract class SecureActivity : ComponentActivity() {
     val startId = ui.returnId
     fun go(route: String) {
         if (route == "generator") prepareModal() else session.hide()
-        session.error(null)
         nav.navigate(route) { launchSingleTop = true }
     }
     // The save/delete callbacks run before recomposition sees the new vault.
@@ -336,27 +338,23 @@ abstract class SecureActivity : ComponentActivity() {
     }
     fun back() {
         session.hide()
-        session.error(null)
         if (nav.previousBackStackEntry?.destination?.route == "group" && currentGroup() == null)
             nav.popBackStack("home",false)
         else nav.popBackStack()
     }
     fun showGroup(service: Service) {
         session.hide()
-        session.error(null)
         activeService = service
         nav.navigate("group") { popUpTo("home") }
     }
     fun open(id: String) {
         session.hide()
-        session.error(null)
         val returnToGroup = currentGroup()?.members?.any { it.id == id } == true
         if (!returnToGroup) activeService = null
         nav.navigate("detail/$id") { popUpTo(if (returnToGroup) "group" else "home"); launchSingleTop = true }
     }
     fun followLink(id: String) {
         session.hide()
-        session.error(null)
         if (nav.previousBackStackEntry?.arguments?.getString("id") == id) back()
         else nav.navigate("detail/$id")
     }
@@ -377,12 +375,14 @@ abstract class SecureActivity : ComponentActivity() {
     val motion = pageMotion()
     val current by nav.currentBackStackEntryAsState()
     Box(Modifier.fillMaxSize()) {
-        ScreenFrame(blocked = blocked) {
+        ScreenFrame(blocked = blocked,aboveDock = wide || current?.destination?.route in listOf("home","group","edit/{id}","new/{type}","link/{id}","addMember")) {
             SharedTransitionLayout {
                 val shared = this
                 NavHost(nav,startDestination = "home",enterTransition = { motion.enter() },
                     exitTransition = { motion.exit() },popEnterTransition = { motion.enter(back = true) },
-                    popExitTransition = { motion.exit(back = true) }) {
+                    popExitTransition = { motion.exit(back = true) },
+                    predictivePopEnterTransition = { edge -> motion.enter(back = true,edge = edge) },
+                    predictivePopExitTransition = { edge -> motion.exit(back = true,edge = edge) }) {
                     composable("home") { entry ->
                         CompositionLocalProvider(LocalGroupMotion provides remember(entry) { GroupMotion(shared,this) }) {
                             if (wide && v.records.isEmpty()) {
@@ -454,9 +454,6 @@ abstract class SecureActivity : ComponentActivity() {
                     composable("licenses") { Licenses(::back) }
                 }
             }
-        }
-        if (!blocked) {
-            FeedbackHost(aboveDock = wide || current?.destination?.route in listOf("home","group"))
         }
         AddSheet(sheet,::go)
         ConfirmationHost(confirmation,dialog) { request,action ->

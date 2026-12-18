@@ -139,19 +139,24 @@ private val environments = listOf("Development","Test","Staging","Production")
             else -> null
         }
     }
+    val changingService = picker && draft.serviceId.isNotEmpty()
+    val dirty = first != draft
     fun leave() {
         session.hide()
+        session.error(null)
         when {
             methodsOpen -> methodsOpen = false
             choosingApp -> choosingApp = false
             choosingProvider -> choosingProvider = false
-            picker && draft.serviceId.isNotEmpty() -> picker = false
-            first != draft -> ask(ConfirmationDialog("Discard changes?","Your unsaved changes will be lost.",
+            changingService -> picker = false
+            dirty -> ask(ConfirmationDialog("Discard changes?","Your unsaved changes will be lost.",
                 "Discard changes","Keep editing",danger = true,accept = discard))
             else -> back()
         }
     }
-    BackHandler { leave() }
+    // Only intercept Back for local steps or an unsaved draft. Otherwise
+    // NavHost can preview the actual destination from either swipe edge.
+    BackHandler(methodsOpen || choosingApp || choosingProvider || changingService || dirty) { leave() }
     fun save() {
         val item = candidate.copy(updatedAt = utc())
         session.save(item,existing != null,pendingIdentity?.takeIf { it.id == item.providerId }) { open(item.id) }

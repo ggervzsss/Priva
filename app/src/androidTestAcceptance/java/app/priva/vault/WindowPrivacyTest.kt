@@ -7,6 +7,7 @@ import android.widget.EditText
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams
+import androidx.activity.BackEventCompat
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -794,11 +795,49 @@ class WindowPrivacyTest {
         action { unlock(TEST_KEY) }
         action { save(samples().first(),false) {} }
         assertTrue(session.now.reminder)
-        rule.runOnIdle { session.error("Couldn’t save. Check the fields and device storage, then try again.") }
-        render("banner")
+        val heading = rule.onNodeWithContentDescription("Settings")
+        val before = heading.getUnclippedBoundsInRoot()
+        val failure = "Couldn’t save. Check the fields and device storage, then try again."
+        rule.runOnIdle { session.error(failure) }
+        assertEquals(before,heading.getUnclippedBoundsInRoot())
+        val warning = rule.onNodeWithText(failure).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(warning.bottom < rule.onNodeWithText("Search vault").getUnclippedBoundsInRoot().top)
+        render("toast-error")
         icon("Dismiss")
+        assertEquals(before,heading.getUnclippedBoundsInRoot())
         assertNull(session.now.error)
         assertTrue(session.now.reminder)
+    }
+
+    @Test fun pageToastNavigation() {
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        icon("Settings")
+        tap("Security")
+        val message = "Couldn’t change the passphrase. Check the current phrase and available storage."
+        val back = rule.activity.onBackPressedDispatcher
+        for (gesture in listOf(true,false)) {
+            tap("Change passphrase")
+            val title = rule.onNodeWithContentDescription("Back")
+            val position = title.getUnclippedBoundsInRoot()
+            rule.runOnIdle { session.error(message) }
+            rule.onNodeWithText(message).assertIsDisplayed()
+            assertEquals(position,title.getUnclippedBoundsInRoot())
+            if (gesture) {
+                fun start() = rule.runOnIdle {
+                    back.dispatchOnBackStarted(BackEventCompat(0f,100f,0f,BackEventCompat.EDGE_LEFT))
+                    back.dispatchOnBackProgressed(BackEventCompat(120f,100f,.35f,BackEventCompat.EDGE_LEFT))
+                }
+                start()
+                rule.runOnIdle { back.dispatchOnBackCancelled() }
+                rule.onNodeWithText(message).assertIsDisplayed()
+                start()
+                rule.runOnIdle { back.onBackPressed() }
+            } else icon("Back")
+            rule.onNodeWithText("Lock after inactivity").assertIsDisplayed()
+            rule.onNodeWithText(message).assertDoesNotExist()
+            assertNull(session.now.error)
+        }
     }
 
     // Run after FlowTest#fingerprintSetup, preserving only the disposable QA vault.
@@ -917,6 +956,65 @@ class WindowPrivacyTest {
         rule.waitUntil(10000) { rule.activity.hasWindowFocus() && cover.visibility == View.GONE }
         assertFalse(session.now.bioEnabled)
         rule.onNodeWithText("Unlock Priva").assertIsDisplayed()
+    }
+
+    // The toolbar Back button does not exercise NavHost's predictive transitions.
+    @Test fun predictiveBack() {
+        check(!session.now.exists)
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        val back = rule.activity.onBackPressedDispatcher
+        val clock = rule.mainClock
+        for (reduced in listOf(false,true)) {
+            action { set(Appearance(if (reduced) "Dark" else "Light",reduced = reduced)) }
+            icon("Settings")
+            rule.waitForIdle()
+            val title = rule.onNodeWithText("Settings").fetchSemanticsNode()
+            val start = rule.runOnIdle { title.boundsInRoot }
+            for (edge in listOf(BackEventCompat.EDGE_LEFT,BackEventCompat.EDGE_RIGHT)) {
+                val sign = if (edge == BackEventCompat.EDGE_LEFT) 1 else -1
+                fun event(progress: Float) = BackEventCompat(0f,100f,progress,edge)
+                fun offset(progress: Float): Float {
+                    rule.runOnUiThread { back.dispatchOnBackProgressed(event(progress)) }
+                    clock.advanceTimeBy(80)
+                    return rule.runOnIdle {
+                        secure(rule.activity.window.decorView)
+                        assertEquals(View.GONE,cover.visibility)
+                        val box = title.boundsInRoot
+                        assertEquals(start.height,box.height,.5f)
+                        assertEquals(start.top,box.top,.5f)
+                        (box.left - start.left) * sign
+                    }
+                }
+                clock.autoAdvance = false
+                try {
+                    rule.runOnUiThread { back.dispatchOnBackStarted(event(0f)) }
+                    val early = offset(.18f)
+                    val middle = offset(.4f)
+                    val reverse = offset(.2f)
+                    if (reduced) {
+                        for (value in listOf(early,middle,reverse)) assertEquals(0f,value,.5f)
+                    } else {
+                        assertTrue("edge=$edge offsets=$early,$middle,$reverse",
+                            early > 0 && middle > early && reverse in 0f..<middle)
+                    }
+                } finally {
+                    rule.runOnUiThread { back.dispatchOnBackCancelled() }
+                    clock.autoAdvance = true
+                }
+                rule.waitForIdle()
+                rule.onNodeWithText("Settings").assertIsDisplayed()
+                rule.runOnIdle { assertEquals(start,title.boundsInRoot) }
+            }
+            // Finish a new gesture after the cancelled ones, including when
+            // reduced motion gives the transition a duration of zero.
+            rule.runOnIdle {
+                back.dispatchOnBackStarted(BackEventCompat(0f,100f,0f,BackEventCompat.EDGE_LEFT))
+                back.dispatchOnBackProgressed(BackEventCompat(150f,100f,.6f,BackEventCompat.EDGE_LEFT))
+            }
+            rule.runOnIdle { back.onBackPressed() }
+            rule.onNodeWithText("Search vault").assertIsDisplayed()
+        }
     }
 
     // Sample the synthetic QA content in memory only. A blank light canvas

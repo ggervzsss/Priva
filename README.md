@@ -1,6 +1,8 @@
-# Priva 1.5.2
+# Priva 1.5.3
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
+
+Version 1.5.3 (21) keeps pages full size when you swipe back from either edge. The slide follows the gesture and reverses if you cancel. The toolbar button and Android Back key keep their existing slide and fade. **Reduce motion** skips these page animations. Warnings, confirmations and backup details float near the bottom of the screen without moving the header. Tap × to dismiss a warning or a longer notice. [HOT 70 gesture and toast checks](verification/motion/predictive-back.md).
 
 Version 1.5.2 (20) reuses sorted rows while the vault stays unlocked. Return to a tab, account category or service group to pick up where you left off. Tap Accounts again or use **×** to clear a category. Changes to entries or grouping reset saved positions. Locking releases the browsing data. Switching from a service picker to a form now keeps the next step visible from the first frame. [Fingerprint unlock](verification/unlock/README.md#fingerprint-handoff-in-152) keeps the empty lock screen steady until Home is ready. [HOT 70 measurements and checks](verification/performance/README.md).
 

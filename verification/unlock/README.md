@@ -4,13 +4,13 @@
 
 - The locked opening screen keeps its shield, title and glass panel under Android’s biometric sheet. No passphrase characters or length are displayed. Choosing **Use passphrase** restores a masked draft. Deliberate cancellation leaves biometric unlock enabled.
 - The [Android biometric callback](https://developer.android.com/reference/android/hardware/biometrics/BiometricPrompt) distinguishes user cancellation, lockout and other errors. Temporary failures keep the shortcut. If a damaged shortcut is retired, Priva explains how to enable it again after unlocking.
-- Passphrase validation appears under the affected input. Biometric status stays with the sign-in choices. A shared banner keeps recovery steps and backup details available until dismissal. Routine successes use brief in-app snackbars. Dismissing a banner leaves unrelated reminders intact.
+- Passphrase validation appears under the affected input. Biometric status stays with the sign-in choices. Since 1.5.3, [floating messages](../motion/predictive-back.md#floating-feedback) show warnings and backup details without moving the header. Dismissing one leaves unrelated reminders intact.
 
 ## Reproduction
 
 Use the [acceptance variant](../ACCEPTANCE.md) with synthetic credentials. Start each independent test with a clean QA vault. Leave the personal package and device enrollment alone.
 
-1. Run `WindowPrivacyTest#authenticationFeedback` for errors, reset guidance in light and dark themes and banner dismissal.
+1. Run `WindowPrivacyTest#authenticationFeedback` for errors, reset guidance in light and dark themes and toast placement and dismissal.
 2. Run `WindowPrivacyTest#biometricCover` without touching the sensor. The open vault must remain covered while enrollment is pending. The test locks the session to cancel.
 3. Run `FlowTest#fingerprintSetup` with the device owner present. Authenticate once to enable biometrics in QA.
 4. Keep that QA vault. Run `WindowPrivacyTest#unlockPromptCancel` with the English Android prompt. The test selects **Use passphrase** and checks the masked draft.
@@ -32,7 +32,7 @@ On 17–18 December 2026 the isolated 1.4.3 QA build ran on the physical Infinix
 | Locked app during Android authentication | [App-owned background](unlock-prompt.png) |
 | Shortcut reset | [Light](unlock-reset.png) and [dark](unlock-reset-dark.png) |
 | Passphrase validation | [Inline error](passphrase-error.png) |
-| Shared page feedback | [Save failure](banner.png) and [large backup notice](notice-large.png) |
+| Earlier page feedback in 1.4.3 | [Save failure](banner.png) and [large backup notice](notice-large.png) |
 
 ## Official update
 

@@ -184,7 +184,7 @@ import androidx.compose.foundation.selection.toggleable
     val context = LocalContext.current
     var selected by remember { mutableStateOf<String?>(null) }
     fun leave() { if (selected == null) back() else selected = null }
-    BackHandler { leave() }
+    BackHandler(enabled = selected != null) { leave() }
     Step(selected,back = selected == null) {
         Page("Licenses",::leave) {
             val file = selected

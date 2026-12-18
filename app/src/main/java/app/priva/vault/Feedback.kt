@@ -33,33 +33,75 @@ enum class Confirmation(val text: String) {
 }
 class Feedback(val confirmation: Confirmation)
 
+// Keep all messages inside the secure window. Field and authentication issues
+// belong to the form and must never be promoted to page feedback.
+internal data class ToastMessage(
+    val text: String, val error: Boolean = false, val feedback: Feedback? = null
+)
+
+internal val Ui.toast: ToastMessage? get() =
+    issue(ErrorTarget.Page)?.let { ToastMessage(it,error = true) }
+        ?: feedback?.let { ToastMessage(it.confirmation.text,feedback = it) }
+        ?: notice?.let { ToastMessage(it) }
+
 @Composable internal fun BoxScope.FeedbackHost(aboveDock: Boolean) {
     val session = vm
-    val message = ui.feedback
+    val message = ui.toast
     val reduced = ui.appearance.reduced
     val accessibility = LocalAccessibilityManager.current
-    var shown by remember { mutableStateOf<Confirmation?>(null) }
     LaunchedEffect(message) {
         if (message == null) return@LaunchedEffect
-        shown = message.confirmation
-        delay(accessibility?.calculateRecommendedTimeoutMillis(
-            3500L,containsIcons = true,containsText = true,containsControls = false) ?: 3500L)
-        if (session.now.feedback === message) session.clearFeedback()
+        val duration = when {
+            message.feedback != null -> 3500L
+            message.error -> 8000L
+            else -> 12000L
+        }
+        delay(accessibility?.calculateRecommendedTimeoutMillis(duration,containsIcons = true,
+            containsText = true,containsControls = message.feedback == null) ?: duration)
+        session.dismissToast(message)
     }
-    AnimatedVisibility(visible = message != null,
-        modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = edge,vertical = 12.dp).padding(bottom = if (aboveDock) 94.dp else 8.dp),
+    AnimatedVisibility(visible = message != null,modifier = Modifier.align(Alignment.BottomCenter),
         enter = if (reduced) EnterTransition.None else fadeIn(tween(140)) + slideInVertically(tween(160)) { it / 4 },
         exit = if (reduced) ExitTransition.None else fadeOut(tween(100))) {
-        val text = shown?.text ?: return@AnimatedVisibility
-        Snackbar(Modifier.widthIn(max = 440.dp).semantics {
+        // Retain the outgoing text only for the exit animation.
+        var last by remember { mutableStateOf(message) }
+        if (message != null) SideEffect { last = message }
+        val shown = message ?: last ?: return@AnimatedVisibility
+        key(shown) {
+            ToastCard(shown.text,aboveDock,error = shown.error,close = shown.feedback == null) {
+                session.dismissToast(shown)
+            }
+        }
+    }
+}
+
+@Composable internal fun ToastCard(
+    text: String, aboveDock: Boolean, modifier: Modifier = Modifier, error: Boolean = false,
+    progress: Boolean = false, close: Boolean = false, onDismiss: (() -> Unit)? = null
+) {
+    val symbol = when {
+        error -> Icons.Outlined.WarningAmber
+        progress -> Icons.Outlined.Lock
+        else -> Icons.Outlined.Check
+    }
+    BoxWithConstraints(modifier.padding(horizontal = 16.dp)
+        .padding(bottom = if (aboveDock) 114.dp else 20.dp),contentAlignment = Alignment.Center) {
+        val limit = (maxHeight * .4f).coerceIn(56.dp,280.dp)
+        Surface(Modifier.widthIn(max = 460.dp).semantics {
             liveRegion = LiveRegionMode.Polite
-            dismiss { session.clearFeedback(); true }
-        },shape = RoundedCornerShape(24.dp),containerColor = colors.onSurface,contentColor = colors.surface) {
-            Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Outlined.Check,null,Modifier.size(26.dp).background(colors.primaryContainer,CircleShape)
-                    .padding(4.dp),tint = colors.onPrimaryContainer)
-                Text(text,style = type.titleSmall)
+            if (onDismiss != null) dismiss { onDismiss(); true }
+            if (progress) progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+        },shape = RoundedCornerShape(24.dp),color = colors.onSurface,
+            contentColor = colors.surface,shadowElevation = 5.dp) {
+            Row(Modifier.heightIn(min = 56.dp).padding(start = 14.dp,end = if (close) 4.dp else 18.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(symbol,null,Modifier.size(28.dp)
+                    .background(if (error) colors.errorContainer else colors.primaryContainer,CircleShape)
+                    .padding(5.dp),tint = if (error) colors.onErrorContainer else colors.onPrimaryContainer)
+                Spacer(Modifier.width(12.dp))
+                Text(text,Modifier.weight(1f,fill = false).heightIn(max = limit)
+                    .verticalScroll(rememberScrollState()).padding(vertical = 14.dp),style = type.titleSmall)
+                if (close && onDismiss != null) Action(Icons.Outlined.Close,"Dismiss",colors.surface,onDismiss)
             }
         }
     }
@@ -73,25 +115,5 @@ class Feedback(val confirmation: Confirmation)
             Modifier.size(20.dp),tint = if (warning) colors.error else colors.primary)
         Text(message,Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             style = type.bodyMedium,color = colors.onSurface)
-    }
-}
-
-// Persistent, page-wide outcomes need room for recovery steps and backup details.
-// Keep dismissal reachable even when the message needs to scroll at large type.
-@Composable internal fun StatusBanner(message: String, error: Boolean, dismiss: () -> Unit) {
-    val accent = if (error) colors.error else colors.primary
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 8.dp),
-        contentAlignment = Alignment.Center) {
-        val limit = (maxHeight * .4f).coerceIn(48.dp,320.dp)
-        Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().frosted(round)
-            .background(accent.copy(alpha = if (error) .075f else .035f),round)
-            .padding(start = 14.dp,end = 4.dp),verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (error) Icons.Outlined.WarningAmber else Icons.Outlined.Check,null,
-                Modifier.size(22.dp),tint = accent)
-            Text(message,Modifier.weight(1f).heightIn(max = limit).verticalScroll(rememberScrollState())
-                .padding(start = 12.dp,top = 12.dp,bottom = 12.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },style = type.bodyMedium,color = colors.onSurface)
-            Action(Icons.Outlined.Close,"Dismiss",colors.onSurfaceVariant,dismiss)
-        }
     }
 }

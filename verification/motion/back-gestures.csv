@@ -1,0 +1,25 @@
+version,page,input,sampled_draws,min_relative_toolbar_button_size,max_vertical_shift_px,covered_draws
+1.5.2,Settings,button,21,1.0,0.0,0
+1.5.2,Settings,key,17,1.0,0.0,0
+1.5.2,Settings,left,26,0.7,223.1,0
+1.5.2,Settings,right,26,0.7,223.1,0
+1.5.2,Password generator,button,21,1.0,0.0,0
+1.5.2,Password generator,key,17,1.0,0.0,0
+1.5.2,Password generator,left,26,0.7,223.1,0
+1.5.2,Password generator,right,26,0.7,223.1,0
+1.5.2,Account details,button,24,1.0,0.0,0
+1.5.2,Account details,key,17,1.0,0.0,0
+1.5.2,Account details,left,26,0.7,223.1,0
+1.5.2,Account details,right,26,0.7,223.1,0
+1.5.3,Settings,button,21,1.0,0.0,0
+1.5.3,Settings,key,16,1.0,0.0,0
+1.5.3,Settings,left,17,1.0,0.0,0
+1.5.3,Settings,right,17,1.0,0.0,0
+1.5.3,Password generator,button,23,1.0,0.0,0
+1.5.3,Password generator,key,17,1.0,0.0,0
+1.5.3,Password generator,left,17,1.0,0.0,0
+1.5.3,Password generator,right,17,1.0,0.0,0
+1.5.3,Account details,button,21,1.0,0.0,0
+1.5.3,Account details,key,17,1.0,0.0,0
+1.5.3,Account details,left,17,1.0,0.0,0
+1.5.3,Account details,right,17,1.0,0.0,0
