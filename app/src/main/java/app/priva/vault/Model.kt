@@ -50,7 +50,7 @@ data class Record(
     override fun toString() = "Record(redacted)"
     val dev get() = type == "developer"
     val service get() = Catalog.all[serviceId] ?: Service(serviceId, serviceName, ServiceCategory.Custom, emptyList())
-    val canProvide get() = !dev && signIn != SignIn.Provider
+    val canProvide get() = type == "account"
     val needsV2 get() = signIn != SignIn.Password || website != null || notes != null
     val summary get() = if (dev) service.name + " / " + environment else label ?: if (identifier.isEmpty()) "Linked account" else masked()
     private fun masked(): String {
@@ -89,7 +89,7 @@ data class Record(
     }
     fun sameService(other: Record) = serviceId == other.serviceId &&
         (serviceId != "custom" || serviceName.trim().equals(other.serviceName.trim(),true))
-    fun sameIdentity(other: Record) = canProvide && other.canProvide && sameService(other) && identifier == other.identifier
+    fun sameIdentity(other: Record) = canProvide && other.canProvide && sameService(other) && identifier == other.identifier && providerId == other.providerId
     fun similar(other: Record) = type == other.type && sameService(other) &&
         if (dev) title.equals(other.title,true) && environment.equals(other.environment,true)
         else providerId == other.providerId && identifier.trim().equals(other.identifier.trim(),true)
@@ -109,20 +109,16 @@ data class Vault(
         require(revision >= 0 && backedUp in -1L..revision && (lastExport == null) == (backedUp == -1L))
         lastExport?.let(::timestamp)
         require(records.size <= 2000 && records.distinctBy { it.id.lowercase() }.size == records.size)
-        val byId = records.associateBy { it.id }
-        records.forEach { item ->
-            item.validate()
-            item.providerId?.let { require(byId[it]?.canProvide == true) }
-        }
+        records.forEach { it.validate() }
+        if (records.any { it.providerId != null }) SignInChains(records)
+    }
+    fun hasChains(): Boolean {
+        val linked = records.filter { it.providerId != null }
+        val ids = linked.mapTo(hashSetOf()) { it.id }
+        return linked.any { it.providerId in ids }
     }
     fun dependents(id: String) = records.filter { it.providerId == id }
-    fun indexes(): Map<String,String> {
-        val own = records.associate { it.id to it.index() }
-        return records.associate { r ->
-            val provider = r.providerId?.let(own::get)
-            r.id to if (provider == null) own.getValue(r.id) else own.getValue(r.id) + "\n" + provider
-        }
-    }
+    fun indexes() = records.associate { it.id to it.index() }
     fun changed(items: List<Record>) = copy(records = items, revision = revision + 1)
 }
 data class Backup(val exportedAt: String, val records: List<Record>)
@@ -133,36 +129,47 @@ data class Review(val incoming: Record, val current: Record?, val similar: Recor
 }
 class Merge(val vault: Vault, backup: Backup) {
     private val local = vault.records.associateBy { it.id.lowercase() }
-    val incomingById = backup.records.associateBy { it.id }
+    private val chains = SignInChains(backup.records)
+    val incomingById = chains.byId
     private val positions = backup.records.mapIndexed { i, r -> r.id to i }.toMap()
+    // A shared ID is not sufficient. Every upstream account must resolve to
+    // the same identity in both snapshots, in provider-first order.
+    private val shared = buildSet<String> {
+        for (r in chains.ordered) {
+            val current = local[r.id.lowercase()] ?: continue
+            if (current.id == r.id && current.sameIdentity(r) &&
+                (r.providerId == null || r.providerId in this)) add(r.id)
+        }
+    }
     val rows = backup.records.map { item ->
         val current = local[item.id.lowercase()]
         // Equal service bytes can still point at different identities in the two snapshots.
         val changed = item.providerId != null && current?.providerId == item.providerId &&
-            local[item.providerId.lowercase()]?.sameIdentity(incomingById.getValue(item.providerId)) != true
+            item.providerId !in shared
         Review(item,current,if (current == null) vault.records.find { it.similar(item) } else null,changed)
     }
     // A skipped incoming provider may be substituted only by the same saved identity.
     // Protect local-only services when an import would replace their provider.
     fun linkIssue(choices: List<Choice>): String? {
+        require(choices.size == rows.size)
         val replaced = mutableSetOf<String>()
-        rows.forEachIndexed { i, row ->
-            if (choices[i] == Choice.Replace) replaced.add(row.current!!.id)
-            if (choices[i] != Choice.Skip) row.incoming.providerId?.let { id ->
-                val p = positions.getValue(id)
-                if (choices[p] == Choice.Skip) {
-                    val provider = rows[p]
-                    val current = provider.current
-                    if (current == null || current.id != id || !current.sameIdentity(provider.incoming))
-                        return "Include the saved identity for ${row.incoming.title} or skip that service."
-                }
+        val redirected = mutableSetOf<String>()
+        for (item in chains.ordered) {
+            val i = positions.getValue(item.id)
+            val choice = choices[i]
+            if (choice == Choice.Skip) continue
+            val id = item.providerId
+            if (id != null && choices[positions.getValue(id)] == Choice.Skip && id !in shared)
+                return "Include the saved identity for ${item.title} or skip that service."
+            if (choice == Choice.Replace) {
+                val old = requireNotNull(rows[i].current)
+                replaced.add(old.id)
+                if (item.id !in shared || id in redirected ||
+                    (id != null && choices[positions.getValue(id)] == Choice.Both)) redirected.add(old.id)
             }
         }
         for (r in vault.records) {
-            val id = r.providerId ?: continue
-            if (id !in replaced || r.id in replaced) continue
-            val next = incomingById[id]
-            if (next == null || !next.sameIdentity(local.getValue(id.lowercase())))
+            if (r.providerId in redirected && r.id !in replaced)
                 return "Replacing this identity would change how ${r.title} signs in. Keep the current identity or keep both."
         }
         return null

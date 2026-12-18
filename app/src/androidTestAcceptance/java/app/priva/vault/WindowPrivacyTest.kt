@@ -389,6 +389,158 @@ class WindowPrivacyTest {
         rule.onNodeWithText("Search vault").assertIsDisplayed()
     }
 
+    @Test fun linkedReturnState() {
+        check(!session.now.exists)
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        val google = samples().first()
+        fun linked(name: String, provider: Record) = Record(serviceId = name.lowercase(),
+            serviceName = name,title = name,signIn = SignIn.Provider,providerId = provider.id)
+        val github = linked("GitHub",google)
+        val render = linked("Render",github)
+        val others = listOf("Brevo","Discord","Docker","Expo","Figma").map { linked(it,google) }
+        for (record in listOf(google,github,render) + others) action { save(record,false) {} }
+        action { dismiss(); clearFeedback() }
+        fun scrollTo(label: String) {
+            rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label))
+        }
+        fun expand() {
+            rule.onNodeWithText("Email or username").assertIsDisplayed()
+            scrollTo("View all 6 services")
+            tap("View all 6 services")
+            scrollTo("Through GitHub")
+            rule.onNode(hasText("Through GitHub") and hasStateDescription("Collapsed")).assertExists()
+            tap("Through GitHub")
+            scrollTo("Render")
+        }
+        fun renderTop() = rule.onNodeWithText("Render").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+        openPersonalShortcut()
+        expand()
+        val top = renderTop()
+        tap("Render")
+        assertEquals(render.id,session.detail)
+        icon("Back")
+        action {}
+        assertEquals(google.id,session.detail)
+        assertEquals(top,renderTop(),1f)
+        rule.onNode(hasText("Through GitHub") and hasStateDescription("Expanded")).assertIsDisplayed()
+        icon("Back")
+        openPersonalShortcut()
+        expand()
+        action { lock() }
+        action { unlock(TEST_KEY) }
+        assertEquals(google.id,session.detail)
+        expand()
+    }
+
+    @Test fun servicePickerMotion() {
+        check(!session.now.exists)
+        action { set(Appearance("Light")) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        val clock = rule.mainClock
+        fun transition(target: SemanticsMatcher, title: String, back: Boolean = false) {
+            clock.autoAdvance = false
+            val early = try {
+                rule.onNode(target and hasClickAction()).performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.OnClick) { assertTrue(it()) }
+                clock.advanceTimeBy(48)
+                rule.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+            } finally { clock.autoAdvance = true }
+            rule.waitForIdle()
+            val end = rule.onNodeWithText(title).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals(end.top,early.top,.5f)
+            val dx = early.left - end.left
+            assertTrue("$title back=$back offset=$dx",if (back) dx < 0f else dx > 0f)
+        }
+        icon("Add")
+        tap("Account")
+        transition(hasText("Google"),"New account")
+        transition(hasText("Service"),"Choose a service")
+        transition(hasContentDescription("Back"),"New account",back = true)
+        transition(hasText("Service"),"Choose a service")
+        transition(hasText("GitHub"),"New account",back = true)
+        icon("Back")
+        tap("Discard changes")
+        rule.onNodeWithText("Choose a service").assertIsDisplayed()
+        transition(hasText("Google"),"New account")
+    }
+
+    @Test fun signInChains() {
+        check(!session.now.exists)
+        action { set(Appearance("Light",reduced = true)) }
+        action { create(TEST_KEY) }
+        val (personal,work) = samples()
+        action { save(personal,false) {} }
+        action { save(work,false) {} }
+        action { dismiss() }
+        startService("GitHub")
+        tap(personal.identifier)
+        field("Service username (optional)","studio-dev")
+        tap("Save")
+        action { clearFeedback() }
+        val github = session.now.vault!!.dependents(personal.id).single()
+        rule.onNodeWithText("Link a service").assertExists()
+        icon("Back")
+        startService("Render")
+        rule.onNodeWithText("Via Google · Personal").assertExists()
+        render("chain-picker")
+        tap("studio-dev")
+        tap("Save")
+        action { clearFeedback() }
+        val saved = session.now.vault!!
+        val service = saved.dependents(github.id).single()
+        assertEquals("render",service.serviceId)
+        assertTrue(service.password.isEmpty())
+        rule.onNodeWithText("Sign-in chain").assertIsDisplayed()
+        rule.onAllNodes(hasContentDescription("Copy ",substring = true)).assertCountEquals(0)
+        render("chain")
+        tap("GitHub")
+        render("chain-middle")
+        assertEquals(github.id,session.detail)
+        rule.onNodeWithText("Used to sign in to").assertIsDisplayed()
+        tap("View Google account")
+        tap("Through GitHub")
+        rule.onNodeWithText("Via GitHub").assertIsDisplayed()
+        render("chain-branch")
+        tap("Render")
+        icon("Back")
+        rule.onNodeWithText("Search vault").assertIsDisplayed()
+        rule.onNodeWithText("Search vault").performTextInput(personal.identifier)
+        rule.onNode(hasSetTextAction()).performImeAction()
+        rule.onNodeWithText("Linked services").assertExists()
+        rule.onNodeWithText("GitHub").assertExists()
+        tap("Render")
+        action { set(Appearance("Dark",reduced = true)) }
+        render("chain-dark")
+        tap("GitHub")
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Delete account"))
+        tap("Delete account")
+        tap("Review linked accounts")
+        rule.onNodeWithText("Used to sign in to").assertIsDisplayed()
+        icon("Edit")
+        tap(personal.identifier)
+        rule.onNodeWithText("Render").assertDoesNotExist()
+        rule.onNodeWithText("studio-dev").assertDoesNotExist()
+        tap(work.identifier)
+        tap("Save changes")
+        rule.onNodeWithText("Update linked services?").assertExists()
+        tap("Save changes")
+        val latest = session.now.vault!!
+        assertEquals(work,SignInChains(latest.records).providers(service.id).last())
+        val groups = AccountGroups(latest.records)
+        fun linkedTo(id: String) = groups.organize(VaultFilter.All,true,id,session::matchesOwn).linked
+        assertTrue(linkedTo(personal.identifier).isEmpty())
+        assertTrue(service in linkedTo(work.identifier))
+        action { lock() }
+        action { unlock(TEST_KEY) }
+        assertEquals(latest.records,session.now.vault!!.records)
+        action { unlock(TEST_KEY) {} }
+        val name = qaName()
+        action { export(PORTABLE_KEY,name) {} }
+        QaDownloads(context).verifyAndRemove(name,latest.records)
+    }
+
     @Test fun linkedAccounts() {
         check(!session.now.exists)
         action { set(Appearance("Light")) }
@@ -452,13 +604,15 @@ class WindowPrivacyTest {
         tap("View Google account")
         icon("Edit")
         rule.onNode(hasStateDescription("Collapsed") and hasText("Identity only")).performClick()
-        rule.onNodeWithText("Sign in with another account").assertDoesNotExist()
+        rule.onNodeWithText("Sign in with another account").assertExists()
         rule.onNode(hasStateDescription("Expanded") and hasText("Identity only")).performClick()
         field("Email or username","studio@example.test")
         tap("Save changes")
         tap("Save changes")
-        assertTrue(session.matches(renderAccount,"studio@example.test"))
-        assertFalse(session.matches(renderAccount,"work@example.test"))
+        val groups = AccountGroups(session.now.vault!!.records)
+        fun linkedTo(term: String) = groups.organize(VaultFilter.All,true,term,session::matchesOwn).linked
+        assertTrue(renderAccount in linkedTo("studio@example.test"))
+        assertFalse(renderAccount in linkedTo("work@example.test"))
         icon("Back")
         action { clearFeedback() }
         render("linkedhome")

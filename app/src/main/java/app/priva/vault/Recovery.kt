@@ -169,7 +169,7 @@ import java.time.format.DateTimeFormatter
                                     ServiceMark(row.current.service)
                                     Summary(row.current,Modifier.weight(1f),local[row.current.providerId])
                                 }
-                                if (row.identityChanged) Note("The linked identity differs between this phone and the backup.")
+                                if (row.identityChanged) Note("The sign-in chain differs between this phone and the backup.")
                                 else if (row.current.signIn == SignIn.Password && !row.current.dev && r.signIn != SignIn.Password)
                                     Note("Using the backup replaces your saved password with a passwordless entry.")
                                 else Note("The contents differ. Secret values stay hidden.")

@@ -68,6 +68,7 @@ internal class VaultBrowse(
 // row objects across tabs. Never retain queries, search results or callbacks.
 internal class BrowseIndex(private val groups: AccountGroups) {
     private val records get() = groups.byId.values
+    private val chains by lazy { SignInChains(records) }
     private val alphabetical by lazy { records.byTitle { it.title } }
     private val favorites by lazy { records.filter { it.favorite }.byTitle { it.title } }
     private val grouped by lazy { sections(groups.browse(records)) }
@@ -101,10 +102,10 @@ internal class BrowseIndex(private val groups: AccountGroups) {
         // Every hit is an individual record, even when browsing grouped services.
         val direct = mutableListOf<Record>()
         val linked = mutableListOf<Record>()
+        val hits = chains.matching(q,matches)
         for (record in alphabetical) {
-            if (!filter.accepts(record) || !matches(record,q)) continue
-            val provider = record.providerId?.let(groups.byId::get)
-            if (provider != null && matches(provider,q)) linked.add(record) else direct.add(record)
+            if (!filter.accepts(record) || record.id !in hits) continue
+            if (record.providerId in hits) linked.add(record) else direct.add(record)
         }
         return VaultBrowse(matches = direct,linked = linked)
     }

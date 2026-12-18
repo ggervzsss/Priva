@@ -86,7 +86,7 @@ internal val Record.identityName: String
 }
 
 @Composable private fun MethodSelector(
-    method: SignIn, allowProvider: Boolean, expanded: Boolean, select: (SignIn) -> Unit
+    method: SignIn, expanded: Boolean, select: (SignIn) -> Unit
 ) {
     val session = vm
     val focus = LocalFocusManager.current
@@ -104,7 +104,7 @@ internal val Record.identityName: String
             MethodRow(method,current = true,expanded = expanded) { choose(method) }
             if (expanded) {
                 for (option in SignIn.entries) {
-                    if (option == method || (option == SignIn.Provider && !allowProvider)) continue
+                    if (option == method) continue
                     MethodRow(option,current = false,expanded = true) { choose(option) }
                 }
             }
@@ -113,13 +113,13 @@ internal val Record.identityName: String
 }
 
 @Composable internal fun SignInFields(
-    draft: Record, provider: Record?, linkedCount: Int, check: Boolean,
+    draft: Record, provider: Record?, via: Record?, linkedCount: Int, check: Boolean,
     expanded: Boolean, selectMethod: (SignIn) -> Unit, choose: () -> Unit, update: (Record) -> Unit
 ) {
     val linked = draft.signIn == SignIn.Provider
     val identity = draft.signIn == SignIn.Identity
     Heading("How do you sign in?")
-    MethodSelector(draft.signIn,linkedCount == 0,expanded,selectMethod)
+    MethodSelector(draft.signIn,expanded,selectMethod)
     if (linkedCount > 0) {
         Gap(8)
         Note(if (linkedCount == 1) "One service uses this account to sign in."
@@ -131,7 +131,7 @@ internal val Record.identityName: String
             if (linked) {
                 Panel {
                     if (provider == null) Option(Icons.Outlined.Person,"Choose an account","Select or add the account you use",choose)
-                    else AccountLink(provider.service,provider.identityName,provider.identifier,choose)
+                    else ProviderLink(provider,via,choose)
                 }
                 if (check && provider == null) Problem("Choose the account you sign in with.")
                 Gap()
@@ -160,13 +160,19 @@ internal val Record.identityName: String
 ) {
     var query by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf<Service?>(null) }
-    val saved = remember(records,exclude) {
-        records.filter { it.id != exclude && it.canProvide }.sortedBy { it.identityName.lowercase() }
+    val chains = remember(records) { SignInChains(records) }
+    val saved = remember(chains,exclude) {
+        chains.eligible(exclude).sortedBy { it.identityName.lowercase() }
     }
     var expanded by remember(query) { mutableStateOf(false) }
     val q = query.trim()
     val term = q.lowercase()
-    val matches = remember(saved,term) { saved.filter { term in it.index() } }
+    val matches = remember(saved,term) {
+        if (term.isEmpty()) saved else {
+            val hits = chains.matching(term) { r,q -> q in r.index() }
+            saved.filter { it.id in hits }
+        }
+    }
     val services = remember(saved) {
         (Catalog.providers + saved.map { it.service }).distinctBy { it.name.lowercase() }
     }
@@ -185,10 +191,13 @@ internal val Record.identityName: String
             LazyColumn(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth(),state = list,
                 contentPadding = PaddingValues(edge),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { Search(query,"Search accounts or providers") { query = it } }
+                if (chains.direct(exclude).isNotEmpty()) item {
+                    Note("Accounts that rely on this one are hidden to prevent a sign-in loop.")
+                }
                 if (matches.isNotEmpty()) {
                     item { Heading("Saved accounts") }
                     items(if (expanded) matches else matches.take(5),key = { it.id }) { r ->
-                        Panel { AccountLink(r.service,r.identityName,r.identifier) { select(r) } }
+                        Panel { ProviderLink(r,chains.byId[r.providerId]) { select(r) } }
                     }
                     if (matches.size > 5 && !expanded) item {
                         TextButton(onClick = { expanded = true }) { Text("Show all ${matches.size} accounts") }
@@ -240,5 +249,36 @@ internal val Record.identityName: String
                 }
             }
         }
+    }
+}
+
+// Keep the saved account and the identity it uses visually distinct, even
+// when a service has no username of its own.
+@Composable internal fun ProviderLink(account: Record, via: Record?, select: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button,onClick = select).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        ServiceMark(account.service,36.dp)
+        Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(account.identityName,style = type.titleMedium)
+            if (account.identifier.isNotBlank()) Note(account.identifier)
+            if (via != null) {
+                val name = via.identityName + if (via.label == null && via.identifier.isNotBlank()) " · " + via.identifier else ""
+                Text("Via $name",style = type.labelLarge,color = colors.primary)
+            }
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,tint = colors.onSurfaceVariant)
+    }
+}
+
+@Composable internal fun ThroughButton(account: Record, count: Int, expanded: Boolean, toggle: () -> Unit) {
+    val angle by animateFloatAsState(if (expanded) 180f else 0f,
+        if (ui.appearance.reduced) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),label = "Indirect services")
+    Row(Modifier.fillMaxWidth().frosted(round).semantics {
+        stateDescription = if (expanded) "Expanded" else "Collapsed"
+    }.clickable(role = Role.Button,onClick = toggle).heightIn(min = 52.dp).padding(horizontal = 16.dp,vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Through " + account.identityName,Modifier.weight(1f),style = type.titleMedium,color = colors.onPrimaryContainer)
+        Text(count.toString(),style = type.titleMedium,color = colors.primary)
+        Icon(Icons.Outlined.KeyboardArrowDown,null,Modifier.graphicsLayer { rotationZ = angle },tint = colors.primary)
     }
 }

@@ -79,7 +79,7 @@ class Session internal constructor(app: Application, private val copies: Copies)
     internal var sensitivePage = false
     var picking = false
     private var indexes = emptyMap<String,String>()
-    fun matches(r: Record, q: String) = q.isEmpty() || (indexes[r.id] ?: r.index()).contains(q)
+    fun matchesOwn(r: Record, q: String) = q.isEmpty() || (indexes[r.id] ?: r.index()).contains(q)
     val warned get() = prefs.getBoolean("warned",false)
     val eligible get() = bio.available
     fun remaining() = repo.remaining()

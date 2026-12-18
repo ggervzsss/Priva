@@ -28,7 +28,7 @@ class LinkedAccountTest {
                 Payload.open(Json.encode(data + ("schemaVersion" to 1)),date != null)
             }
             assertThrows(NewerFormat::class.java) {
-                Payload.open(Json.encode(data + ("schemaVersion" to 4)),date != null)
+                Payload.open(Json.encode(data + ("schemaVersion" to 5)),date != null)
             }
         }
     }
@@ -41,7 +41,6 @@ class LinkedAccountTest {
         }
         reject(render)
         reject(render.copy(providerId = render.id))
-        reject(render,vercel.copy(providerId = render.id),work)
         reject(render.copy(providerId = dev.id),dev)
         reject(render.copy(password = "hidden"),work)
         reject(work.copy(providerId = personal.id),personal)
@@ -55,16 +54,19 @@ class LinkedAccountTest {
 
     @Test fun providerIndexAndReassignment() {
         assertEquals(listOf(render,vercel),vault.dependents(work.id))
-        val index = vault.indexes().getValue(render.id)
-        for (term in listOf("google","gmail","work","work@example.test","render")) assertTrue(term in index)
-        for (term in listOf(work.password,personal.identifier,render.notes!!)) assertFalse(term in index)
+        fun Vault.hits(term: String): Set<String> {
+            val index = indexes()
+            return SignInChains(records).matching(term) { r,q -> q in index.getValue(r.id) }
+        }
+        for (term in listOf("google","gmail","work","work@example.test","render")) assertTrue(render.id in vault.hits(term))
+        for (term in listOf(work.password,personal.identifier,render.notes!!)) assertFalse(render.id in vault.hits(term))
         val moved = render.copy(providerId = personal.id)
         assertFalse(render.similar(moved))
         assertTrue(render.similar(render.copy(label = "Client")))
         val next = vault.changed(listOf(moved,personal,work,vercel))
         assertEquals(listOf(vercel),next.dependents(work.id))
-        assertFalse(work.identifier in next.indexes().getValue(render.id))
-        assertTrue(personal.identifier in next.indexes().getValue(render.id))
+        assertFalse(render.id in next.hits(work.identifier))
+        assertTrue(render.id in next.hits(personal.identifier))
     }
 
     @Test fun keepBothRemapsOnlyIncomingLinksInAnyOrder() {

@@ -8,7 +8,7 @@
 
 Search for the service to see the exact sign-in identity. Search by provider, nickname or email to find connected services. Favorites have a provider badge. Open **View Google account** on Render to see all services recorded for that specific Google identity. **Link another service** starts a new entry with the provider selected. For an existing service, edit its sign-in method.
 
-Each service has one primary method. An identity can have a saved password or just an identifier. A service that relies on another identity cannot itself be a provider. Priva works offline and records the links you enter. Editing these entries has no effect on a provider's website or its actual permissions.
+Each service has one primary method. An identity can have a saved password or just an identifier. In 1.1.0, a service that relied on another identity could not itself be a provider. [Sign-in Chains](../sign-in-chains/README.md) added this option in 1.6.0. Priva works offline and records the links you enter. Editing these entries has no effect on a provider's website or its actual permissions.
 
 ## Changes and recovery
 

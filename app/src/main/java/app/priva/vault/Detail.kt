@@ -31,19 +31,33 @@ import androidx.compose.ui.window.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
 import kotlinx.coroutines.delay
-@Composable internal fun Detail(item: Record, back: () -> Unit, edit: () -> Unit, backup: () -> Unit, ask: (ConfirmationDialog) -> Unit,
+
+// Keep only navigation choices for this visit. Reveals, confirmations and
+// the record itself must never be restored from the detail trail.
+internal class DetailVisit(val id: String) {
+    val position = ListPosition()
+    val branches = mutableStateMapOf<String,Boolean>()
+    var expanded by mutableStateOf(false)
+}
+
+@Composable internal fun Detail(item: Record, visit: DetailVisit, back: () -> Unit, edit: () -> Unit, backup: () -> Unit, ask: (ConfirmationDialog) -> Unit,
     view: (String) -> Unit, link: () -> Unit) {
     val session = vm
     val reminder = ui.reminder
     val vault = ui.vault!!
-    val provider = remember(vault.records,item.providerId) { vault.records.find { it.id == item.providerId } }
-    val linked = remember(vault.records,item.id) { vault.dependents(item.id).sortedBy { it.title.lowercase() } }
-    var expanded by remember { mutableStateOf(false) }
-    val scroll = rememberLazyListState()
+    val chains = remember(vault.records) { SignInChains(vault.records) }
+    val path = remember(chains,item.id) { chains.providers(item.id) }
+    val provider = path.firstOrNull()
+    val linked = remember(chains,item.id) { chains.direct(item.id).byTitle { it.title } }
+    val indirect = remember(chains,linked) { linked.associate { it.id to chains.descendants(it.id) } }
+    val branches = visit.branches
+    val providerRows = (path.size + 3) / 4
+    val linkedHeader = 1 + providerRows + if (item.identifier.isNotEmpty()) 1 else 0
+    val scroll = visit.position.state()
     var review by remember { mutableStateOf(false) }
     LaunchedEffect(review) {
         if (review) {
-            scroll.scrollToItem(2)
+            scroll.scrollToItem(linkedHeader)
             review = false
         }
     }
@@ -92,7 +106,22 @@ import kotlinx.coroutines.delay
                 }
             } else {
                 val account = item.title + ", " + item.summary
-                if (provider != null) item {
+                // Bound the work per lazy item even for a vault-length chain.
+                if (path.size > 1) items(providerRows,key = { "path/" + path[it * 4].id },
+                    contentType = { "path" }) { page ->
+                    Panel {
+                        if (page == 0) Text("Sign-in chain",Modifier.padding(start = 16.dp,top = 16.dp)
+                            .semantics { heading() },style = type.titleMedium,color = colors.primary)
+                        for (index in page * 4 until minOf(path.size,(page + 1) * 4)) {
+                            val step = path[index]
+                            if (index > 0) {
+                                Box(Modifier.padding(start = 33.dp).width(2.dp).height(16.dp)
+                                    .background(colors.primary.copy(alpha = .5f),CircleShape))
+                            }
+                            AccountLink(step.service,step.identityName,step.identifier.ifBlank { null }) { view(step.id) }
+                        }
+                    }
+                } else if (provider != null) item {
                     Panel {
                         Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -126,15 +155,27 @@ import kotlinx.coroutines.delay
                             Text(linked.size.toString(),color = colors.primary,style = type.titleMedium)
                         }
                     }
-                    items(if (expanded) linked else linked.take(5),key = { it.id }) { r ->
-                        Panel { AccountLink(r.service,r.title,r.summary.takeIf { r.label != null || r.identifier.isNotEmpty() }) { view(r.id) } }
+                    for (r in if (visit.expanded) linked else linked.take(5)) {
+                        val through = indirect.getValue(r.id)
+                        val open = branches[r.id] == true
+                        item(key = r.id,contentType = "linked") {
+                            Panel {
+                                AccountLink(r.service,r.title,r.summary.takeIf { r.label != null || r.identifier.isNotEmpty() }) { view(r.id) }
+                                if (through.isNotEmpty()) ThroughButton(r,through.size,open) { branches[r.id] = !open }
+                            }
+                        }
+                        if (open) items(through,key = { it.id },contentType = { "indirect" }) { child ->
+                            val via = chains.byId.getValue(child.providerId!!)
+                            Box(Modifier.padding(start = 20.dp)) {
+                                Panel { AccountLink(child.service,child.identityName,"Via " + via.identityName) { view(child.id) } }
+                            }
+                        }
                     }
-                    if (!expanded && linked.size > 5) item {
-                        TextButton(onClick = { expanded = true }) { Text("View all ${linked.size} services") }
+                    if (!visit.expanded && linked.size > 5) item {
+                        TextButton(onClick = { visit.expanded = true }) { Text("View all ${linked.size} services") }
                     }
                 }
-                if (item.canProvide && (linked.isNotEmpty() || item.service in Catalog.providers ||
-                        item.signIn == SignIn.Identity || item.serviceId == "custom")) item {
+                item {
                     Alternative(if (linked.isEmpty()) "Link a service" else "Link another service",link)
                 }
                 item.appPin?.let { pin -> item {
@@ -172,10 +213,16 @@ import kotlinx.coroutines.delay
                 TextButton(onClick = {
                     if (linked.isNotEmpty()) {
                         val count = if (linked.size == 1) "1 service uses" else "${linked.size} services use"
+                        val more = indirect.values.sumOf { it.size }
+                        val downstream = when (more) {
+                            0 -> ""
+                            1 -> " One more depends on it indirectly."
+                            else -> " Another $more depend on it indirectly."
+                        }
                         ask(ConfirmationDialog("Account still in use",
-                            "$count this identity. Edit each linked service in Priva to change its sign-in method first." +
+                            "$count this account directly.$downstream Change the sign-in method of each direct service first." +
                                 if (item.signIn == SignIn.Password) " You can also remove just the password." else "",
-                            "Review linked accounts","Cancel") { expanded = true; review = true })
+                            "Review linked accounts","Cancel") { visit.expanded = true; review = true })
                     } else ask(ConfirmationDialog("Delete “" + item.title + "”?",item.summary +
                         "\n\nThis can’t be undone. Older backups keep their copies.","Delete","Cancel",danger = true) {
                         session.delete(item.id,back)

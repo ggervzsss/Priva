@@ -8,17 +8,21 @@ import androidx.compose.runtime.remember
 // Scoped to the unlocked navigation tree. Keep only offsets, never a lazy
 // layout (which can retain rows), search strings or custom service names.
 internal class BrowsePositions {
-    private class Position(val index: Int, val offset: Int)
-    private val positions = mutableMapOf<String,Position>()
+    private val positions = mutableMapOf<String,ListPosition>()
 
-    @Composable fun stateFor(key: String): LazyListState {
-        val state = remember(this,key) {
-            val previous = positions[key]
-            LazyListState(previous?.index ?: 0,previous?.offset ?: 0)
-        }
+    @Composable fun stateFor(key: String) = positions.getOrPut(key) { ListPosition() }.state()
+}
+
+internal class ListPosition {
+    private var index = 0
+    private var offset = 0
+
+    @Composable fun state(): LazyListState {
+        val state = remember(this) { LazyListState(index,offset) }
         DisposableEffect(state) {
             onDispose {
-                positions[key] = Position(state.firstVisibleItemIndex,state.firstVisibleItemScrollOffset)
+                index = state.firstVisibleItemIndex
+                offset = state.firstVisibleItemScrollOffset
             }
         }
         return state

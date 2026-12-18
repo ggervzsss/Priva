@@ -65,7 +65,7 @@ import androidx.compose.foundation.selection.selectableGroup
                 if (prefix.isNotEmpty()) Note("$prefix ·")
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     ServiceMark(provider.service,16.dp)
-                    Note(provider.service.name + (provider.summary.takeIf { it != item.label }?.let { " · $it" } ?: ""))
+                    Note(provider.service.name + (provider.summary.takeIf { it != item.label && (provider.label != null || provider.identifier.isNotBlank()) }?.let { " · $it" } ?: ""))
                 }
             }
         } else Note(if (item.title == item.service.name) item.summary else item.service.name + " / " + item.summary)

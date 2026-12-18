@@ -164,7 +164,7 @@ object Payload {
                     SignIn.Identity -> emptySet()
                 }
         }
-        val pin = if (schema == 3L) r["appPin"] as String? else null
+        val pin = if (schema >= 3L) r["appPin"] as String? else null
         require(r.keys == common + extra + if (pin == null) emptySet() else setOf("appPin"))
         return Record(r.str("id"), r.str("type"), r.str("serviceId"), r.str("serviceName"),
             r.str("title"), r["favorite"] as Boolean, r.str("createdAt"), r.str("updatedAt"),
@@ -220,6 +220,7 @@ object Payload {
         v.validate()
         // Keep the original byte representation until an account uses a new field.
         val schema = when {
+            v.hasChains() -> 4L
             v.records.any { it.appPin != null } -> 3L
             v.records.any { it.needsV2 } -> 2L
             else -> 1L
@@ -251,14 +252,15 @@ object Payload {
     fun open(bytes: ByteArray, portable: Boolean): Pair<Vault, String?> {
         val o = Json.parse(bytes, payload = true)
         val schema = o["schemaVersion"] as Long
-        if (schema > 3) throw NewerFormat()
-        require(schema in 1L..3L)
+        if (schema > 4) throw NewerFormat()
+        require(schema in 1L..4L)
         if (portable) o.exact("schemaVersion","records","exportedAt")
         else o.exact("schemaVersion","records","revision","backedUp","lastExport")
         val records = o.array("records").map { decode(it,schema) }
         val vault = if (portable) Vault(records) else Vault(records, o["revision"] as Long,
             o["backedUp"] as Long, o.str("lastExport").ifEmpty { null }?.let(::timestamp))
         vault.validate()
+        require(schema >= 4L || !vault.hasChains())
         return vault to if (portable) timestamp(o.str("exportedAt")) else null
     }
 }

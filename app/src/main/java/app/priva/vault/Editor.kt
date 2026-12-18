@@ -98,6 +98,8 @@ private val environments = listOf("Development","Test","Staging","Production")
     }
 }
 
+private enum class EditorPage { FirstService, Form, ChangeService, Provider, App }
+
 @Composable private fun EditorDraft(
     existing: Record?, dev: Boolean, back: () -> Unit, open: (String) -> Unit,
     ask: (ConfirmationDialog) -> Unit, initialProvider: Record?, initialService: Service?,
@@ -113,11 +115,18 @@ private val environments = listOf("Development","Test","Staging","Production")
         }
     }
     var draft by remember { mutableStateOf(first) }
-    var picker by remember { mutableStateOf(first.serviceId.isEmpty()) }
-    var choosingProvider by remember { mutableStateOf(false) }
+    var page by remember {
+        mutableStateOf(if (first.serviceId.isEmpty()) EditorPage.FirstService else EditorPage.Form)
+    }
+    var returning by remember { mutableStateOf(false) }
+    fun show(next: EditorPage) {
+        // The first service advances to the form. A picker opened from
+        // that form returns to it, whether the user selects or cancels.
+        returning = next == EditorPage.Form && page != EditorPage.FirstService
+        page = next
+    }
     var pendingIdentity by remember { mutableStateOf<Record?>(null) }
     var methodsOpen by remember { mutableStateOf(false) }
-    var choosingApp by remember { mutableStateOf(false) }
     var editTitle by remember { mutableStateOf(first.title != first.serviceName) }
     var custom by remember { mutableStateOf(first.environment.isNotEmpty() && first.environment !in environments) }
     var check by remember { mutableStateOf(false) }
@@ -125,8 +134,9 @@ private val environments = listOf("Development","Test","Staging","Production")
     val session = vm
     val vault = ui.vault!!
     val records = vault.records
-    val linkedCount = remember(records,first.id) { vault.dependents(first.id).size }
-    val provider = pendingIdentity ?: draft.providerId?.let { id -> records.find { it.id == id } }
+    val chains = remember(records) { SignInChains(records) }
+    val linkedCount = remember(chains,first.id) { chains.descendants(first.id).size }
+    val provider = pendingIdentity ?: chains.byId[draft.providerId]
     // Preserve typed fields across method switches, but never persist a hidden password or link.
     val candidate = when (draft.signIn) {
         SignIn.Password -> draft.copy(providerId = null)
@@ -141,16 +151,14 @@ private val environments = listOf("Development","Test","Staging","Production")
             else -> null
         }
     }
-    val changingService = picker && draft.serviceId.isNotEmpty()
+    val subpage = page != EditorPage.FirstService && page != EditorPage.Form
     val dirty = first != draft
     fun leave() {
         session.hide()
         session.error(null)
         when {
             methodsOpen -> methodsOpen = false
-            choosingApp -> choosingApp = false
-            choosingProvider -> choosingProvider = false
-            changingService -> picker = false
+            subpage -> show(EditorPage.Form)
             dirty -> ask(ConfirmationDialog("Discard changes?","Your unsaved changes will be lost.",
                 "Discard changes","Keep editing",danger = true,accept = discard))
             else -> back()
@@ -158,7 +166,7 @@ private val environments = listOf("Development","Test","Staging","Production")
     }
     // Only intercept Back for local steps or an unsaved draft. Otherwise
     // NavHost can preview the actual destination from either swipe edge.
-    BackHandler(methodsOpen || choosingApp || choosingProvider || changingService || dirty) { leave() }
+    BackHandler(methodsOpen || subpage || dirty) { leave() }
     fun save() {
         val item = candidate.copy(updatedAt = utc())
         session.save(item,existing != null,pendingIdentity?.takeIf { it.id == item.providerId }) { open(item.id) }
@@ -166,11 +174,11 @@ private val environments = listOf("Development","Test","Staging","Production")
     fun review() {
         val match = records.firstOrNull { it.id != candidate.id && candidate.similar(it) }
         val remove = existing != null && existing.password.isNotEmpty() && candidate.password.isEmpty()
-        val changeIdentity = linkedCount > 0 && existing?.identifier != candidate.identifier
+        val changeIdentity = linkedCount > 0 && existing?.sameIdentity(candidate) != true
         val warning = buildList {
             if (remove) add("Saving will remove the stored password for ${first.title} from Priva. This won’t change your sign-in on the service.")
             if (remove && first.appPin != null) add("This will also unlink the Android app.")
-            if (changeIdentity) add("This updates the identity shown for $linkedCount linked " +
+            if (changeIdentity) add("This changes the sign-in path shown for $linkedCount linked " +
                 if (linkedCount == 1) "service." else "services.")
             if (match != null) add(match.title + " / " + match.summary + " already exists. Saving another keeps both items.")
         }.joinToString("\n\n")
@@ -189,22 +197,22 @@ private val environments = listOf("Development","Test","Staging","Production")
         check = true
         if (runCatching { candidate.validate() }.isSuccess) review()
     }
-    Step(Triple(picker,choosingProvider,choosingApp),back = !picker && !choosingApp && !choosingProvider) {
-        if (choosingApp) AppPicker(::leave,ask) { pin ->
+    Step(page,back = returning) {
+        if (page == EditorPage.App) AppPicker(::leave,ask) { pin ->
             draft = draft.copy(appPin = pin)
-            choosingApp = false
+            show(EditorPage.Form)
         }
-        else if (choosingProvider) ProviderPicker(records,first.id,::leave) { selected ->
+        else if (page == EditorPage.Provider) ProviderPicker(records,first.id,::leave) { selected ->
             pendingIdentity = selected.takeUnless { item -> records.any { it.id == item.id } }
             draft = draft.copy(providerId = selected.id)
-            choosingProvider = false
+            show(EditorPage.Form)
         }
-        else if (picker) PickerPage(dev,::leave) { service ->
+        else if (page == EditorPage.FirstService || page == EditorPage.ChangeService) PickerPage(dev,::leave) { service ->
             val suggest = dev && service.id == "google-auth" && draft.variables == listOf(Variable())
             draft = draft.copy(serviceId = service.id,serviceName = service.name,
                 title = if (!dev && (draft.title.isEmpty() || draft.title == draft.serviceName)) service.name else draft.title,
                 variables = if (suggest) listOf(Variable("GOOGLE_CLIENT_ID"),Variable("GOOGLE_CLIENT_SECRET")) else draft.variables)
-            picker = false
+            show(EditorPage.Form)
         } else Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally) {
             val title = when {
                 dev && existing == null -> "New developer secret"
@@ -219,7 +227,7 @@ private val environments = listOf("Development","Test","Staging","Production")
                 LocalDensity.current.fontScale <= 1.5f && !WindowInsets.isImeVisible
             Column(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth().verticalScroll(scroll).padding(edge)) {
                 Box(Modifier.fillMaxWidth().frosted(RoundedCornerShape(24.dp))) {
-                    Row(Modifier.fillMaxWidth().clickable(enabled = linkedCount == 0) { session.hide(); methodsOpen = false; picker = true }.padding(14.dp),
+                    Row(Modifier.fillMaxWidth().clickable(enabled = linkedCount == 0) { session.hide(); methodsOpen = false; show(EditorPage.ChangeService) }.padding(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         ServiceMedallion(draft.service,56.dp)
                         Column(Modifier.weight(1f)) { Note("Service"); Text(draft.serviceName,style = type.titleMedium) }
@@ -288,13 +296,13 @@ private val environments = listOf("Development","Test","Staging","Production")
                         issue = if (check && draft.label?.validText(60) == false) "Enter up to 60 characters or leave blank." else null) {
                         draft = draft.copy(label = it.ifEmpty { null })
                     }
-                    SignInFields(draft,provider,linkedCount,check,methodsOpen,
+                    SignInFields(draft,provider,chains.byId[provider?.providerId],linkedCount,check,methodsOpen,
                         selectMethod = { method ->
                             methodsOpen = !methodsOpen && method == draft.signIn
                             if (method != draft.signIn) draft = draft.copy(signIn = method)
                         },
-                        choose = { session.hide(); methodsOpen = false; choosingProvider = true },update = { draft = it })
-                    AccountDetails(draft,check,pickApp = { session.hide(); methodsOpen = false; choosingApp = true }) { draft = it }
+                        choose = { session.hide(); methodsOpen = false; show(EditorPage.Provider) },update = { draft = it })
+                    AccountDetails(draft,check,pickApp = { session.hide(); methodsOpen = false; show(EditorPage.App) }) { draft = it }
                 }
                 if (!docked) {
                     Gap(24)

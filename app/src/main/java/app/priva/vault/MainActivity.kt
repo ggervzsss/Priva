@@ -291,7 +291,9 @@ abstract class SecureActivity : ComponentActivity() {
     val dialog = if (ui.offerBio) offer else pending
     val confirmation = updateTransition(dialog != null,label = "Confirmation")
     val blocked = sheet.targetState || !sheet.isIdle || confirmation.currentState || confirmation.targetState
-    // An outgoing destination stays composed until the transition ends.
+    // Only committed navigation changes the trail. A cancelled Back preview
+    // keeps both visits, and locking discards the entire unlocked tree.
+    val trail = remember(nav) { mutableListOf<DetailVisit>() }
     // Track the actual route, so its disposal cannot clear a newer detail.
     DisposableEffect(nav) {
         var previous = nav.currentBackStackEntry
@@ -306,6 +308,11 @@ abstract class SecureActivity : ComponentActivity() {
             session.hide()
             session.sensitivePage = destination.route in setOf("change","export")
             session.detail = if (destination.route == "detail/{id}") args?.getString("id") else null
+            if (destination.route == "home" || destination.route == "group") trail.clear()
+            session.detail?.let { id ->
+                val index = trail.indexOfFirst { it.id == id }
+                if (index < 0) trail.add(DetailVisit(id)) else trail.subList(index + 1,trail.size).clear()
+            }
         }
         nav.addOnDestinationChangedListener(listener)
         onDispose { nav.removeOnDestinationChangedListener(listener); session.detail = null }
@@ -351,19 +358,22 @@ abstract class SecureActivity : ComponentActivity() {
         session.hide()
         val returnToGroup = currentGroup()?.members?.any { it.id == id } == true
         if (!returnToGroup) activeService = null
+        trail.clear()
         nav.navigate("detail/$id") { popUpTo(if (returnToGroup) "group" else "home"); launchSingleTop = true }
     }
     fun followLink(id: String) {
         session.hide()
-        if (nav.previousBackStackEntry?.arguments?.getString("id") == id) back()
-        else nav.navigate("detail/$id")
+        // A shortcut can jump several levels back to an account already open.
+        val index = trail.indexOfFirst { it.id == id }
+        if (index < 0) nav.navigate("detail/$id")
+        else repeat(trail.lastIndex - index) { nav.popBackStack() }
     }
     LaunchedEffect(Unit) { if (startId != null && nav.currentDestination?.route == "home") go("detail/$startId") }
     val wide = LocalWindowInfo.current.containerDpSize.width >= 840.dp
     val grouped = ui.appearance.groupAccounts
     val positions = remember(groups,grouped) { BrowsePositions() }
     val results = remember(groups,query,filter,grouped) {
-        groups.organize(filter,grouped,query,session::matches)
+        groups.organize(filter,grouped,query,session::matchesOwn)
     }
     @Composable fun ListPane(selected: String? = null) {
         Home(v,groups,::showGroup,results,positions,query,{ query = it },filter,categories,::select,
@@ -424,12 +434,14 @@ abstract class SecureActivity : ComponentActivity() {
                     composable("detail/{id}") { entry ->
                         val item = groups.byId[entry.arguments?.getString("id")]
                             ?: return@composable
+                        // An outgoing entry may still draw after its visit is popped.
+                        val visit = remember(entry) { trail.lastOrNull { it.id == item.id } ?: DetailVisit(item.id) }
                         Row {
                             if (wide) {
                                 Box(Modifier.weight(1f)) { ListPane(item.id) }
                                 VerticalDivider()
                             }
-                            Box(Modifier.weight(1.1f)) { Detail(item,::back,{ go("edit/" + item.id) },{ go("backup") },::ask,
+                            Box(Modifier.weight(1.1f)) { Detail(item,visit,::back,{ go("edit/" + item.id) },{ go("backup") },::ask,
                                 ::followLink) { go("link/" + item.id) } }
                         }
                     }

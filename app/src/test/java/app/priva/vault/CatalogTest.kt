@@ -76,6 +76,8 @@ class CatalogTest {
         assertFalse(google.sameService(linked))
         assertEquals(listOf(linked),vault.dependents(google.id))
         assertEquals(VaultFilter.Education,linked.category)
-        assertTrue("gmail" in vault.indexes().getValue(linked.id))
+        val index = vault.indexes()
+        val hits = AccountGroups(vault.records).organize(VaultFilter.Education,true,"gmail") { r,q -> q in index.getValue(r.id) }
+        assertEquals(listOf(linked),hits.linked)
     }
 }

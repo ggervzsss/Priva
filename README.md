@@ -1,6 +1,8 @@
-# Priva 1.5.4
+# Priva 1.6.0
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
+
+Version 1.6.0 (23) adds [Sign-in Chains](verification/sign-in-chains/README.md). A saved account can use one provider and be the provider for several other services. Open Render to see its path through GitHub to Google, or expand **Through GitHub** on Google to see the services that depend on it. Searching by Google email finds the whole branch. Back keeps your expanded sections and scroll position until you leave that account or lock the vault. Selecting a service for a new entry slides the form in from the right. Backups with nested links need Priva 1.6.0 or later.
 
 Version 1.5.4 (22) adds 18 services in five new categories. Search **Choose a service** for a name, an alias like McDo or WuWa, or a website like sis1.pup.edu.ph. Browse and the Accounts category selector use the same groups. Existing custom accounts keep their names and initials. To use catalog artwork, edit the account and change its service. Website suggestions remain optional. [View all 66 icons](verification/catalog/services.png) or [check the websites, Android listings and sources](verification/ASSETS.md).
 
