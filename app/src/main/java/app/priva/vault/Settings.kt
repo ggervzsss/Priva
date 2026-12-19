@@ -40,7 +40,7 @@ import androidx.compose.foundation.selection.toggleable
     val session = vm
     Page("Settings",back) {
         Panel {
-            Option(Icons.Outlined.Shield,"Security","Unlock methods and automatic locking") { go("security") }
+            Option(Icons.Outlined.Shield,"Security","Biometric unlock, passphrase and auto-lock") { go("security") }
         }
         Gap()
         Panel {
@@ -56,7 +56,7 @@ import androidx.compose.foundation.selection.toggleable
         }
         Gap()
         Panel {
-            Option(Icons.Outlined.Info,"About","Offline help, version and licenses") { go("help") }
+            Option(Icons.Outlined.Info,"About","Help, app version and licenses") { go("help") }
         }
         Gap(22)
         Alternative("Lock now") { session.lock() }
@@ -97,7 +97,7 @@ import androidx.compose.foundation.selection.toggleable
             val cancel = { enrolling = false; session.hide(); session.error(null) }
             BackHandler(onBack = cancel)
             Page("Enable biometric unlock",cancel) {
-                Text("Confirm your vault passphrase first. Android will then ask for your biometric.")
+                Text("Enter your vault passphrase. Android will then ask you to verify with biometrics.")
                 Gap(18)
                 SecretField("Vault passphrase",phrase,"enroll",ui.issue(ErrorTarget.Passphrase)) {
                     phrase = it
@@ -111,7 +111,7 @@ import androidx.compose.foundation.selection.toggleable
                 Option(Icons.Outlined.Key,"Change passphrase") { go("change") }
                 if (session.eligible || ui.bioEnabled) Toggle("Biometric unlock",ui.bioEnabled) {
                     if (it) enrolling = true else session.disableBio()
-                } else Box(Modifier.padding(16.dp)) { Note("Strong biometrics aren’t available on this device.") }
+                } else Box(Modifier.padding(16.dp)) { Note("No supported biometric unlock method is available on this phone.") }
             }
             Heading("Lock after inactivity")
             Panel {
@@ -120,11 +120,11 @@ import androidx.compose.foundation.selection.toggleable
                 }
             }
             Gap()
-            Note("Time away counts from your last activity in Priva. Until then, anyone using your unlocked phone can return to the vault. Turning off the screen locks it immediately.")
+            Note("The timer starts with your last action in Priva and keeps running when you switch apps. Until it expires, anyone using your unlocked phone can open the vault. Turning off the screen locks Priva immediately.")
             Heading("Clipboard privacy")
             Text(clipHelp)
             Gap()
-            Note("Android clears copied text automatically. Priva can’t guarantee when or erase your keyboard history.")
+            Note("Android controls when the clipboard clears. Priva can’t erase your keyboard history.")
         }
     }
 }
@@ -145,37 +145,39 @@ import androidx.compose.foundation.selection.toggleable
             }
         }
         Gap()
-        Note("Two or more accounts for a service form a group. Search and favorites always open individual accounts.")
+        Note("Group by service combines two or more accounts for the same service in Browse. Search and Favorites always show individual accounts.")
         Heading("Display")
         Panel {
             Toggle("Solid surfaces",a.solid) { session.set(a.copy(solid = it)) }
             Toggle("Reduce motion",a.reduced) { session.set(a.copy(reduced = it)) }
         }
         Gap()
-        Note("Solid surfaces replaces the glass finish with opaque colors.")
+        Note("Turn on Solid surfaces to remove transparency.")
     }
 }
 @Composable fun Help(back: () -> Unit,go: (String) -> Unit) {
     Page("About Priva",back) {
         Seal(72.dp)
         Heading("Priva " + BuildConfig.VERSION_NAME)
-        Text("Your vault stays on this device. No account or connection is needed.")
+        Text("Your vault stays on this phone. You don’t need a Priva account or an internet connection.")
         Heading("Find and copy")
-        Text("Search by service, label, username, project, environment or variable name. Star an item to pin it. Check the environment before copying a developer value.")
+        Text("Search by service, nickname, email, username, project, environment or variable name. Star an item to add it to Favorites. Check the environment before copying a variable.")
         Gap()
-        Text("Tap the copy icon beside a field to copy it. Tap the eye to show a value and tap it again to hide it. Priva hides it when you leave the screen or switch apps.")
+        Text("Tap the copy icon beside a field. To show or hide a password or secret, tap the eye. Priva hides it when you leave the screen or switch apps.")
         Gap()
         Note(clipHelp)
         Heading("Generate a password")
-        Text("Tap the key on Home or choose Password generator from +. Adjust the length and character types, then copy the password to use anywhere. Priva remembers these settings and keeps no password history.")
+        Text("On Home, tap the key or tap + and choose Password generator. Choose the length and character types. Priva remembers your settings but doesn’t save generated passwords.")
         Gap()
-        Text("To save it in Priva, copy it first. Then add or edit an account and paste it into the password field.")
+        Text("Tap Copy password to use it anywhere. To save it in Priva, add or edit an account and paste it into the Password field.")
         Heading("Linked accounts")
-        Text("Choose Provider when saving a service, then select the account you use to sign in. Open that account to see its linked services. Priva records these links offline. To change your actual sign-in, visit the service.")
+        Text("Under Sign-in details, choose Another account. Select the account you use to sign in. These links are saved only in Priva. To change how you sign in, visit the service.")
+        Gap()
+        Text("If you use Google for GitHub and GitHub for Render, open Render to see the sign-in chain. Open Google to see its linked services.")
         Heading("Move to another phone")
-        Text("Export a backup, then copy it by cable or USB storage to Downloads on your new phone. Choose Restore backup and enter the backup passphrase. Check your entries before erasing the original device.")
-        Heading("What stays private")
-        Text("A compromised device, keyboard, accessibility service or external camera can expose unlocked data. File managers may sync exported files. Service marks help identify entries and don’t verify a website or app.")
+        Text("Export an encrypted backup and copy it to Downloads on your new phone. Choose Restore backup and enter the backup passphrase. Check your items before erasing the old phone.")
+        Heading("Privacy limits")
+        Text("An unsafe device, keyboard or accessibility service can expose data while your vault is unlocked. A camera can capture the screen. Other apps may sync backup files. A logo alone can’t verify an app or website.")
         Gap(20)
         Panel { Option(Icons.AutoMirrored.Outlined.Article,"Acknowledgments and licenses") { go("licenses") } }
     }

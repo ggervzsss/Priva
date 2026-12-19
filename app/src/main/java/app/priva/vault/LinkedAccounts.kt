@@ -45,13 +45,13 @@ internal val Record.identityName: String
 @Composable private fun MethodRow(method: SignIn, current: Boolean, expanded: Boolean, click: () -> Unit) {
     val title = when (method) {
         SignIn.Password -> "Password"
-        SignIn.Provider -> "Sign in with another account"
-        SignIn.Identity -> "Identity only"
+        SignIn.Provider -> "Another account"
+        SignIn.Identity -> "Email or username only"
     }
     val hint = when (method) {
-        SignIn.Password -> "Save a username and password for autofill."
-        SignIn.Provider -> "Use Google, GitHub or another account."
-        SignIn.Identity -> "Remember an email or username without a password."
+        SignIn.Password -> "Save the password you use for this service."
+        SignIn.Provider -> "Link the account you use, such as Google or GitHub."
+        SignIn.Identity -> "Save this account without a password."
     }
     val icon = when (method) {
         SignIn.Password -> Icons.Outlined.Key
@@ -63,7 +63,7 @@ internal val Record.identityName: String
     } else Modifier
     Row(surface.fillMaxWidth().clickable(
         role = Role.Button,
-        onClickLabel = if (!current) "Choose $title" else if (expanded) "Close sign-in methods" else "Show sign-in methods",
+        onClickLabel = if (!current) "Choose $title" else if (expanded) "Close sign-in options" else "Show sign-in options",
         onClick = click
     ).padding(horizontal = 14.dp,vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -118,35 +118,36 @@ internal val Record.identityName: String
 ) {
     val linked = draft.signIn == SignIn.Provider
     val identity = draft.signIn == SignIn.Identity
-    Heading("How do you sign in?")
+    Heading("Sign-in details")
     MethodSelector(draft.signIn,expanded,selectMethod)
     if (linkedCount > 0) {
         Gap(8)
-        Note(if (linkedCount == 1) "One service uses this account to sign in."
-             else "$linkedCount services use this account to sign in.")
+        Note(if (linkedCount == 1) "One linked service uses this account for sign-in."
+             else "$linkedCount linked services use this account for sign-in.")
     }
     Gap(14)
     Step(draft.signIn,back = !linked) {
         Column {
             if (linked) {
                 Panel {
-                    if (provider == null) Option(Icons.Outlined.Person,"Choose an account","Select or add the account you use",choose)
+                    if (provider == null) Option(Icons.Outlined.Person,"Choose an account","Use a saved account or add one",choose)
                     else ProviderLink(provider,via,choose)
                 }
-                if (check && provider == null) Problem("Choose the account you sign in with.")
+                if (check && provider == null) Problem("Choose the account you use to sign in.")
                 Gap()
-                Note("Priva remembers this choice. You still sign in through the other account.")
+                Note("This link is only in Priva. It won’t change how you sign in to the service.")
                 Gap(14)
             }
             Field(if (linked) "Service username (optional)" else "Email or username",draft.identifier,
                 issue = if (check && !(linked && draft.identifier.isEmpty()) && !draft.identifier.validText(320))
-                    "Enter an email or username up to 320 characters." else null) {
+                    if (linked) "Use up to 320 characters or leave this blank." else emailIssue
+                else null) {
                 update(draft.copy(identifier = it))
             }
             if (!identity && !linked) {
                 Gap(14)
                 SecretField("Password",draft.password,"password",
-                    if (check && !draft.password.validSecret()) "Enter 1–16,384 UTF-8 bytes." else null,true) {
+                    if (check) secretIssue(draft.password,password = true) else null,true) {
                     update(draft.copy(password = it))
                 }
             }
@@ -187,12 +188,12 @@ internal val Record.identityName: String
     Step(adding,back = adding == null) {
         val service = adding
         if (service == null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Top("Sign-in provider",back)
+            Top("Choose a sign-in account",back)
             LazyColumn(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth(),state = list,
                 contentPadding = PaddingValues(edge),verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Search(query,"Search accounts or providers") { query = it } }
+                item { Search(query,"Search accounts or services") { query = it } }
                 if (chains.direct(exclude).isNotEmpty()) item {
-                    Note("Accounts that rely on this one are hidden to prevent a sign-in loop.")
+                    Note("To avoid a sign-in loop, Priva hides accounts that already use this one.")
                 }
                 if (matches.isNotEmpty()) {
                     item { Heading("Saved accounts") }
@@ -203,10 +204,10 @@ internal val Record.identityName: String
                         TextButton(onClick = { expanded = true }) { Text("Show all ${matches.size} accounts") }
                     }
                 }
-                item { Heading("Add an identity") }
+                item { Heading("Add a sign-in account") }
                 if (q.isNotEmpty() && visible.none { it.named(q) }) item {
                     if (q.validText(80)) Panel {
-                        Option(Icons.Outlined.Add,"Use “$q”","Custom provider") { adding = Catalog.custom(q) }
+                        Option(Icons.Outlined.Add,"Use “$q”","Custom service") { adding = Catalog.custom(q) }
                     } else Problem("Use up to 80 characters for a custom name.")
                 }
                 items(visible) { provider ->
@@ -223,26 +224,26 @@ internal val Record.identityName: String
                 title = service.name,signIn = SignIn.Identity) }
             val identity = new.copy(identifier = email.trim(),label = label.trim().ifEmpty { null })
             val existing = saved.firstOrNull { it.similar(identity) }
-            Page("New identity",::cancel) {
+            Page("New sign-in account",::cancel) {
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     ServiceMedallion(service,56.dp)
                     Text(service.name,style = type.titleLarge)
                 }
                 Gap(20)
                 Field("Email or username",email,issue = if (check && !identity.identifier.validText(320))
-                    "Enter an email or username up to 320 characters." else null) { email = it }
+                    emailIssue else null) { email = it }
                 Gap(12)
-                Field("Account nickname (optional)",label,placeholder = "Personal, Work, Business…",issue = if (check && identity.label?.validText(60) == false)
-                    "Use up to 60 characters." else null) { label = it }
+                Field("Account nickname (optional)",label,placeholder = "Personal or Work",issue = if (check && identity.label?.validText(60) == false)
+                    "Use up to 60 characters or leave this blank." else null) { label = it }
                 Gap(16)
                 if (existing != null) {
-                    Note("Already saved. Select the existing account.")
+                    Note("This account is already in Priva. Choose it below.")
                     Gap()
                     Panel { AccountLink(existing.service,existing.identityName,existing.identifier) { select(existing) } }
                 } else {
-                    Note("Priva will save this identity with the service. Choose Password later to store a password.")
+                    Note("Priva saves both accounts when you save the service. You can add a password to this account later.")
                     Gap(20)
-                    Primary("Use this identity") {
+                    Primary("Use this account") {
                         check = true
                         if (runCatching { identity.validate() }.isSuccess) select(identity)
                     }

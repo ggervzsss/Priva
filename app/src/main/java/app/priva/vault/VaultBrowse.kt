@@ -2,12 +2,12 @@ package app.priva.vault
 
 internal enum class VaultFilter(val label: String, val title: String = label) {
     All("All","Browse"), Accounts("Accounts"), Secrets("Secrets","Developer secrets"), Favorites("Favorites"),
-    Work("Work","Accounts & work"), Banking("Banking","Banking & wallets"),
-    Social("Social","Social & messaging"), Utilities("Utilities","Utilities & internet"),
-    Shopping("Shopping","Shopping & entertainment"),
-    Education("Education"), Productivity("Productivity","Productivity & development"),
-    Food("Food","Fast food & restaurants"), Government("Government","Government & public services"),
-    Games("Games"), Tools("Tools","Developer tools"),
+    Work("Work",ServiceCategory.Work.title), Banking("Banking",ServiceCategory.Banking.title),
+    Social("Social",ServiceCategory.Social.title), Utilities("Utilities",ServiceCategory.Utilities.title),
+    Shopping("Shopping",ServiceCategory.Shopping.title),
+    Education("Education"), Productivity("Productivity",ServiceCategory.Productivity.title),
+    Food("Food",ServiceCategory.Food.title), Government("Government",ServiceCategory.Government.title),
+    Games("Games"), Tools("Tools",ServiceCategory.Tools.title),
     Other("Other","Other accounts");
 
     fun accepts(record: Record) = when (this) {

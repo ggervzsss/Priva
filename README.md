@@ -1,6 +1,8 @@
-# Priva 1.6.0
+# Priva 1.6.1
 
 A single-device Android vault for logins and named developer variables. The app runs offline. The source brief and home screen reference are in [documents](documents/).
+
+Version 1.6.1 (24) clarifies [sign-in details, backups and security prompts](verification/wording/README.md). Choose **Another account** to record a link, or **Email or username only** to save an account without a password. Open a saved service to see its **Sign-in account**. Backup guidance now accounts for sign-in chains. [Cloudinary](verification/ASSETS.md#cloudinary-in-priva-161) is available for both accounts and developer secrets.
 
 Version 1.6.0 (23) adds [Sign-in Chains](verification/sign-in-chains/README.md). A saved account can use one provider and be the provider for several other services. Open Render to see its path through GitHub to Google, or expand **Through GitHub** on Google to see the services that depend on it. Searching by Google email finds the whole branch. Back keeps your expanded sections and scroll position until you leave that account or lock the vault. Selecting a service for a new entry slides the form in from the right. Backups with nested links need Priva 1.6.0 or later.
 

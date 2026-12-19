@@ -18,7 +18,7 @@ class CatalogTest {
 
     @Test fun uniqueCatalogAndAliases() {
         val entries = Catalog.accounts + Catalog.developer
-        assertEquals(66,entries.size)
+        assertEquals(67,entries.size)
         assertEquals(entries.size,Catalog.all.size)
         assertFalse("custom" in Catalog.all)
         for (service in entries) {
@@ -66,6 +66,27 @@ class CatalogTest {
         assertEquals("https://clearance.nbi.gov.ph",loginSuggestions["nbi"])
         for (id in listOf("classroom","teams","docker","cod","mcdonalds","jollibee"))
             assertNull(loginSuggestions[id])
+    }
+
+    @Test fun cloudinarySharesArtworkButKeepsLoginsAndSecretsSeparate() {
+        val login = account("cloudinary")
+        val secret = Record(type = "developer",serviceId = "cloudinary",serviceName = "Cloudinary",
+            title = "Media",environment = "Test",variables = listOf(Variable("CLOUDINARY_URL","synthetic")))
+        Vault(listOf(login,secret)).validate()
+        assertSame(login.service,secret.service)
+        assertEquals(R.drawable.service_cloudinary,login.service.artwork)
+        assertEquals(VaultFilter.Tools,login.category)
+        assertTrue(VaultFilter.Accounts.accepts(login))
+        assertFalse(VaultFilter.Accounts.accepts(secret))
+        assertTrue(VaultFilter.Secrets.accepts(secret))
+        assertFalse(VaultFilter.Secrets.accepts(login))
+        assertFalse(login.similar(secret))
+        assertTrue("cloudinary_url" in secret.index())
+        assertFalse("synthetic" in secret.index())
+        assertEquals("https://console.cloudinary.com/users/login",loginSuggestions["cloudinary"])
+        assertTrue(login.service.named("console.cloudinary.com"))
+        assertNull(login.website)
+        assertNull(secret.website)
     }
 
     @Test fun linkedClassroomRemainsSeparateFromGoogle() {

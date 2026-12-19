@@ -126,7 +126,7 @@ internal class DetailVisit(val id: String) {
                         Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             ServiceMedallion(provider.service,44.dp)
-                            Text("Sign in with " + provider.service.name,style = type.titleMedium)
+                            Text("Sign-in account",style = type.titleMedium)
                         }
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp),color = colors.outlineVariant)
                         ReferenceLine(provider.identityName,provider.identifier)
@@ -139,7 +139,7 @@ internal class DetailVisit(val id: String) {
                 if (item.identifier.isNotEmpty()) item {
                     Panel {
                         if (item.signIn == SignIn.Provider) ReferenceLine("Service username",item.identifier)
-                        else ValueLine("Email or username",item.identifier,"Copy identifier for $account",null,::copy)
+                        else ValueLine("Email or username",item.identifier,"Copy email or username for $account",null,::copy)
                         if (item.signIn == SignIn.Password) {
                             HorizontalDivider(Modifier.padding(horizontal = 16.dp),color = colors.outlineVariant)
                             ValueLine("Password",item.password,"Copy password for $account","detail",::copy)
@@ -151,7 +151,7 @@ internal class DetailVisit(val id: String) {
                 if (linked.isNotEmpty()) {
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Used to sign in to",Modifier.weight(1f).semantics { heading() },style = type.titleLarge)
+                            Text("Linked services",Modifier.weight(1f).semantics { heading() },style = type.titleLarge)
                             Text(linked.size.toString(),color = colors.primary,style = type.titleMedium)
                         }
                     }
@@ -180,7 +180,7 @@ internal class DetailVisit(val id: String) {
                 }
                 item.appPin?.let { pin -> item {
                     Panel { Column(Modifier.padding(16.dp)) {
-                        Note("Autofill app")
+                        Note("App linked for Autofill")
                         Text(pin.substringBefore('/'),style = type.titleMedium)
                         val context = LocalContext.current
                         val valid by produceState<Boolean?>(null,pin) {
@@ -188,7 +188,7 @@ internal class DetailVisit(val id: String) {
                                 context.installedPin(pin.substringBefore('/')) == pin
                             }
                         }
-                        if (valid == false) Problem("App missing or signature changed. Autofill is blocked.")
+                        if (valid == false) Problem(appVerificationIssue)
                     } }
                 } }
                 item.website?.let { site -> item { Panel { ReferenceLine("Website",site) } } }
@@ -199,10 +199,10 @@ internal class DetailVisit(val id: String) {
             if (reminder) item {
                 Surface(shape = round,color = colors.primaryContainer) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Keep a backup",style = type.titleMedium)
-                        Text("If you lose this phone, you’ll need a backup and its passphrase.",style = type.bodyMedium)
+                        Text("Back up your vault",style = type.titleMedium)
+                        Text("To restore your vault on another phone, you’ll need the backup file and its passphrase.",style = type.bodyMedium)
                         FlowRow {
-                            TextButton(onClick = { session.dismiss(); backup() }) { Text("Back up now") }
+                            TextButton(onClick = { session.dismiss(); backup() }) { Text("Backup options") }
                             TextButton(onClick = session::dismiss) { Text("Dismiss") }
                         }
                     }
@@ -216,21 +216,21 @@ internal class DetailVisit(val id: String) {
                         val more = indirect.values.sumOf { it.size }
                         val downstream = when (more) {
                             0 -> ""
-                            1 -> " One more depends on it indirectly."
-                            else -> " Another $more depend on it indirectly."
+                            1 -> " Another service uses it through a linked account."
+                            else -> " Another $more services use it through linked accounts."
                         }
-                        ask(ConfirmationDialog("Account still in use",
-                            "$count this account directly.$downstream Change the sign-in method of each direct service first." +
-                                if (item.signIn == SignIn.Password) " You can also remove just the password." else "",
-                            "Review linked accounts","Cancel") { visit.expanded = true; review = true })
+                        ask(ConfirmationDialog("Can’t delete this account yet",
+                            "$count this account directly.$downstream First, edit the sign-in details of each directly linked service in Priva." +
+                                if (item.signIn == SignIn.Password) " To remove only the password, edit this account instead." else "",
+                            "Review linked services","Cancel") { visit.expanded = true; review = true })
                     } else ask(ConfirmationDialog("Delete “" + item.title + "”?",item.summary +
-                        "\n\nThis can’t be undone. Older backups keep their copies.","Delete","Cancel",danger = true) {
+                        "\n\n" + deletionWarning(item.dev),"Delete","Cancel",danger = true) {
                         session.delete(item.id,back)
                     })
                 }) {
                     Icon(Icons.Outlined.DeleteOutline,null,tint = colors.error)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (item.dev) "Delete group" else "Delete account",color = colors.error)
+                    Text(if (item.dev) "Delete developer secret" else "Delete account",color = colors.error)
                 }
             }
         }

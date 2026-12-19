@@ -21,7 +21,7 @@ private val darkSymbols = setOf("github","apple","railway","x","render","vercel"
 // Round only full-bleed app tiles. Never mask the corners of an unframed logo.
 private val tiles = setOf("google","google-auth","yahoo","linkedin","reddit","instagram","tiktok","netflix",
     "lazada","gcash","bdo","billease","bpi","cimb","maya","unionbank","globe","primewater",
-    "converge","aws","meralco","landbank","stripe","supabase","teams","zoom","figma","netlify","docker",
+    "converge","cloudinary","aws","meralco","landbank","stripe","supabase","teams","zoom","figma","netlify","docker",
     "mcdonalds","jollibee","genshin","wuthering","clash","cod","roblox","ely")
 private val tileShape = RoundedCornerShape(22)
 private val monograms = listOf(0xff1553c4,0xff6734b5,0xff066753,0xff9b2e50,0xffa3430b,0xff145f80,0xff293955)

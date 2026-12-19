@@ -216,15 +216,17 @@ object Payload {
         writeEndObject()
     }
 
+    // The backup screen and writer must agree on the minimum reader version.
+    internal fun schemaFor(v: Vault) = when {
+        v.hasChains() -> 4L
+        v.records.any { it.appPin != null } -> 3L
+        v.records.any { it.needsV2 } -> 2L
+        else -> 1L
+    }
+
     fun bytes(v: Vault, date: String? = null): ByteArray {
         v.validate()
-        // Keep the original byte representation until an account uses a new field.
-        val schema = when {
-            v.hasChains() -> 4L
-            v.records.any { it.appPin != null } -> 3L
-            v.records.any { it.needsV2 } -> 2L
-            else -> 1L
-        }
+        val schema = schemaFor(v)
         // Reserve the exact increase in ASCII metadata for a future verified export.
         val reserve = if (date == null) maxOf(0, 30 - v.lastExport.orEmpty().length +
             v.revision.toString().length - v.backedUp.toString().length) else 0

@@ -111,7 +111,7 @@ internal val LocalGroupMotion = staticCompositionLocalOf<GroupMotion?> { null }
             if (provider != null) {
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ServiceMark(provider.service,18.dp)
-                    Note("Sign in with " + provider.service.name +
+                    Note("Via " + provider.service.name +
                         if (provider.identifier.isBlank() || provider.identifier == name) "" else " · " + provider.identifier)
                 }
             }

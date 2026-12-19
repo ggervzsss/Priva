@@ -41,29 +41,26 @@ import java.time.format.DateTimeFormatter
         Column(Modifier.fillMaxWidth().frosted(RoundedCornerShape(24.dp)).padding(18.dp)) {
             Icon(Icons.Outlined.Backup,null,Modifier.size(32.dp),tint = colors.primary)
             Gap()
-            Text(if (v.revision != v.backedUp) "Changes since last backup" else "No changes since last backup",
+            Text(backupStatus(v),
                 style = type.titleLarge,modifier = Modifier.semantics { heading() })
             Gap(6)
-            Note(v.lastExport?.let { "Last verified backup on " + localTime(it) } ?: "No verified backup on this device.")
+            Note(v.lastExport?.let { "Last verified on " + localTime(it) } ?: "Export a backup and keep a copy on another device.")
         }
         Gap(24)
         Panel {
-            Option(Icons.Outlined.SaveAlt,"Export encrypted backup","Save a snapshot to Downloads/Priva.") { go("export") }
-            Option(Icons.Outlined.FileOpen,"Import backup","Review items before merging. You’ll need to unlock again.") { activity.pick() }
+            Option(Icons.Outlined.SaveAlt,"Export encrypted backup","Save a copy of your vault in Downloads/Priva.") { go("export") }
+            Option(Icons.Outlined.FileOpen,"Import backup","Unlock again and choose which items to import.") { activity.pick() }
         }
         Gap()
         Note("Existing backups keep their original passphrases when you change the vault passphrase.")
-        if (v.records.any { it.appPin != null }) {
+        remember(v) { restoreRequirement(v) }?.let {
             Gap()
-            Note("App links require Priva 1.3.0 or newer to restore.")
-        } else if (v.records.any { it.needsV2 }) {
-            Gap()
-            Note("This backup requires Priva 1.1.0 or newer to restore.")
+            Note(it)
         }
-        Heading("Moving phones?")
-        Text("Copy the file by cable or USB storage to local Downloads. On the new phone, open Priva and choose Restore backup. Changes on either device won’t update the other.")
+        Heading("Move to a new phone")
+        Text("Copy the backup to Downloads on your new phone. In Priva, choose Restore backup and enter the backup passphrase. Changes won’t sync between phones.")
         Gap()
-        Note("Uninstalling Priva or clearing its data can remove your vault. Open and check your entries on the new phone first.")
+        Note("Check your items on the new phone first. Uninstalling Priva or clearing its data deletes the vault on this phone.")
     }
 }
 
@@ -78,13 +75,13 @@ import java.time.format.DateTimeFormatter
             when {
                 !verified || !ui.verified -> {
                     Heading("Verify your identity")
-                    Text("This backup is a snapshot. Future edits won’t update the file.")
+                    Text("The backup includes your current items. Later changes won’t update this file.")
                     Gap(22)
                     Verify("Verify") { verified = true; pass = null }
                 }
                 pass == null -> {
                     Heading("Protect the file")
-                    Text("Choose a unique phrase and keep it apart from the file. If you forget this passphrase, Priva can’t recover this backup.")
+                    Text("Choose a unique backup passphrase and store it separately from the file. Without it, you can’t restore this backup.")
                     Gap(22)
                     PairFields("Backup passphrase","Continue") { pass = it }
                 }
@@ -92,7 +89,7 @@ import java.time.format.DateTimeFormatter
                     Heading("Downloads/Priva")
                     Text(name,style = type.titleMedium)
                     Gap()
-                    Text("This device will hold an encrypted copy. File managers and other tools may sync shared folders.")
+                    Text("Other apps may sync this folder. The backup file is encrypted.")
                     Gap(24)
                     Primary("Save and verify") { session.export(pass!!,name,back) }
                     Gap()
@@ -111,7 +108,7 @@ import java.time.format.DateTimeFormatter
         when {
             backup == null -> Page(if (s.exists) "Import backup" else "Restore backup",session::cancelImport) {
                 var pass by remember { mutableStateOf("") }
-                Heading("Open encrypted file")
+                Heading("Open encrypted backup")
                 Text("Enter the backup passphrase you chose when exporting this file.")
                 Gap(18)
                 SecretField("Backup passphrase",pass,"backup") { pass = it }
@@ -134,7 +131,7 @@ import java.time.format.DateTimeFormatter
     val session = vm
     val plan = remember(v,backup) { Merge(v ?: Vault(),backup) }
     val choices = remember(plan) { plan.rows.map { it.default }.toMutableStateList() }
-    val count = counts(choices)
+    val count = importSummary(choices)
     val issue = plan.linkIssue(choices)
     val local = remember(v) { v?.records.orEmpty().associateBy { it.id } }
     Column {
@@ -143,9 +140,9 @@ import java.time.format.DateTimeFormatter
             item {
                 Text(localTime(backup.exportedAt),style = type.titleLarge)
                 Gap(6)
-                Note(backup.records.size.toString() + " items in this backup")
+                Note(itemCount(backup.records.size) + " in this backup")
                 Gap()
-                if (v != null) Text("Items missing from this backup stay on your phone. Importing can bring back deleted items.")
+                if (v != null) Text("Items only on this phone will stay in your vault. Importing may bring back deleted items.")
                 Gap()
                 Text(count,style = type.titleMedium)
             }
@@ -157,10 +154,10 @@ import java.time.format.DateTimeFormatter
                         Summary(r,Modifier.weight(1f),plan.incomingById[r.providerId])
                     }
                     if (r.signIn == SignIn.Identity) Box(Modifier.padding(start = 16.dp,bottom = 8.dp)) {
-                        Note("Identity only · No password saved")
+                        Note("No password saved")
                     }
                     if (v != null) when {
-                        row.identical -> Box(Modifier.padding(16.dp)) { Note("Identical item. Skipped.") }
+                        row.identical -> Box(Modifier.padding(16.dp)) { Note("Already in your vault. Priva will skip this item.") }
                         row.current != null -> {
                             HorizontalDivider()
                             Column(Modifier.padding(16.dp)) {
@@ -169,19 +166,19 @@ import java.time.format.DateTimeFormatter
                                     ServiceMark(row.current.service)
                                     Summary(row.current,Modifier.weight(1f),local[row.current.providerId])
                                 }
-                                if (row.identityChanged) Note("The sign-in chain differs between this phone and the backup.")
+                                if (row.identityChanged) Note("This item uses a different sign-in account in the backup.")
                                 else if (row.current.signIn == SignIn.Password && !row.current.dev && r.signIn != SignIn.Password)
-                                    Note("Using the backup replaces your saved password with a passwordless entry.")
-                                else Note("The contents differ. Secret values stay hidden.")
+                                    Note("“Replace with backup” removes the password saved for this account in Priva.")
+                                else Note("The two copies differ. Passwords and secret values stay hidden.")
                             }
                             val options = listOf(Choice.Skip,Choice.Replace,Choice.Both)
-                            Radios(listOf("Keep current","Use backup","Keep both"),options.indexOf(choices[index])) {
+                            Radios(listOf("Keep current","Replace with backup","Keep both"),options.indexOf(choices[index])) {
                                 choices[index] = options[it]
                             }
                         }
                         else -> {
                             if (row.similar != null) Box(Modifier.padding(horizontal = 16.dp)) {
-                                Note("Similar to " + row.similar.title + " / " + row.similar.summary + ". This will be a separate item.")
+                                Note("Similar to " + row.similar.title + " / " + row.similar.summary + ". Importing adds a separate item.")
                             }
                             Toggle("Add this item",choices[index] == Choice.Add) { choices[index] = if (it) Choice.Add else Choice.Skip }
                         }

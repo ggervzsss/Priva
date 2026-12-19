@@ -285,7 +285,7 @@ abstract class SecureActivity : ComponentActivity() {
         pending = dialog
     }
     val offer = remember(activity,session) {
-        ConfirmationDialog("Unlock with biometrics?","You can still use your vault passphrase.",
+        ConfirmationDialog("Enable biometric unlock?","You can use biometrics on this phone to unlock Priva. Keep your vault passphrase in case biometrics are unavailable.",
             "Enable","Maybe later") { session.biometric(activity,enroll = true) }
     }
     val dialog = if (ui.offerBio) offer else pending
@@ -410,7 +410,7 @@ abstract class SecureActivity : ComponentActivity() {
                                             Note("Change your search or clear the filters.")
                                         } else {
                                             Text("Select an item", style = type.headlineSmall)
-                                            Note("Your details will appear here.")
+                                            Note("Choose an account or developer secret to see its details here.")
                                         }
                                     }
                                 }

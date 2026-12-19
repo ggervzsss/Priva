@@ -57,7 +57,7 @@ private fun Context.launcherApps(): List<AppChoice> {
     val pkg = pin.substringBefore('/')
     val label by produceState<String?>(null,pin) {
         value = withContext(Dispatchers.IO) {
-            if (context.installedPin(pkg) != pin) "App unavailable or signature changed"
+            if (context.installedPin(pkg) != pin) appVerificationIssue
             else runCatching {
                 context.packageManager.getApplicationInfo(pkg,PackageManager.ApplicationInfoFlags.of(0))
                     .loadLabel(context.packageManager).toString()
@@ -104,10 +104,10 @@ private fun Context.launcherApps(): List<AppChoice> {
             return
         }
         ask(ConfirmationDialog("Link this app?",
-            "${app.name}\n${app.pkg}\n\nOnly link an app you trust. Once you save, Priva can offer this password here after you unlock.",
+            "${app.name}\n${app.pkg}\n\nOnly link an app you trust. After you save the account, Priva can offer this password in the app. You’ll need to unlock Priva to fill it in.",
             "Link app","Cancel") {
             if (context.installedPin(app.pkg) == selected) link(selected)
-            else session.error("The app changed. Select it again to verify it.")
+            else session.error("The app changed or is unavailable. Check it before linking.")
         })
     }
     Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally) {
@@ -124,13 +124,13 @@ private fun Context.launcherApps(): List<AppChoice> {
                     Alternative("Try again") { reload++ }
                 }
                 filtered.isEmpty() -> item {
-                    Heading(if (apps.isEmpty()) "No available apps" else "No matches")
-                    Note("Only installed apps with a launcher icon appear here. For Chrome, add the website instead.")
+                    Heading(if (apps.isEmpty()) "No available apps" else "No matching apps")
+                    Note("Only apps with a launcher icon appear here. For Chrome, use the Website field.")
                     if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Show all apps") }
                 }
                 else -> {
                     item {
-                        Note("Check the app name and package before linking. For Chrome, use the Website field.")
+                        Note("Check the app name and the package name below it. For Chrome, use the Website field.")
                         Heading(when {
                             filtered.size == 1 -> "1 app"
                             else -> "${filtered.size} apps"

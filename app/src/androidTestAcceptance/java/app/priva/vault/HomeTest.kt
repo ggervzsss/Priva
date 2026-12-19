@@ -94,6 +94,76 @@ class HomeTest {
         image.recycle()
     }
 
+    @Test fun backupWording() {
+        val session = ViewModelProvider(rule.activity)[Session::class.java]
+        val google = samples().first()
+        val github = Record(serviceId = "github",serviceName = "GitHub",title = "GitHub",
+            signIn = SignIn.Provider,providerId = google.id)
+        val renderAccount = Record(serviceId = "render",serviceName = "Render",title = "Render",
+            signIn = SignIn.Provider,providerId = github.id)
+        val vault = Vault(listOf(google,github,renderAccount))
+        val mode = Appearance("Light",reduced = true)
+        val review = mutableStateOf(false)
+        val backup = Backup(utc(),listOf(google.copy(signIn = SignIn.Identity,password = "")))
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                CompositionLocalProvider(LocalSession provides session, LocalUi provides Ui(true,mode,vault = vault)) {
+                    PrivaTheme(mode) {
+                        Surface(Modifier.fillMaxSize()) {
+                            ScreenFrame {
+                                if (review.value) ReviewBackup(vault,backup) else BackupPage(vault,{},{})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("No backup recorded").assertIsDisplayed()
+        rule.onNodeWithText("Priva 1.6.0 or later",substring = true).performScrollTo().assertIsDisplayed()
+        render("restore-hint")
+        rule.runOnIdle { review.value = true }
+        rule.onNodeWithText("1 item in this backup").assertIsDisplayed()
+        rule.onNodeWithText("removes the password",substring = true).assertExists()
+        rule.onNodeWithText("Keep current").assertIsSelected()
+        rule.onNodeWithText("Keep both").performScrollTo().performClick()
+        rule.onAllNodesWithText("Add 1, replace 0, skip 0").onFirst().assertExists()
+        rule.onNodeWithText(google.password).assertDoesNotExist()
+        render("review-backup")
+    }
+
+    @Test fun autofillWording() {
+        // Show Priva-owned screens only. No system provider or clipboard changes.
+        val session = ViewModelProvider(rule.activity)[Session::class.java]
+        val target = requireNotNull(Destination.verified("$CHROME/$CHROME_SHA","https://example.test"))
+        val google = samples().first().copy(website = target.site)
+        val mode = Appearance("Dark",reduced = true)
+        val request = mutableStateOf(PasswordRequest(target))
+        val state = mutableStateOf(Ui(true,mode,vault = Vault()))
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                CompositionLocalProvider(LocalSession provides session, LocalUi provides state.value) {
+                    PrivaTheme(mode) {
+                        Surface(Modifier.fillMaxSize(),color = colors.background,contentColor = colors.onBackground) {
+                            PasswordAccess(request.value,{},{})
+                        }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("No matching password").assertIsDisplayed()
+        rule.runOnIdle { request.value = PasswordRequest(target,Submitted(google.identifier,"new-sample")) }
+        rule.onNodeWithText("Email or username").assertIsDisplayed()
+        rule.onNodeWithText("Save in Priva").assertIsDisplayed()
+        rule.runOnIdle { state.value = state.value.copy(vault = Vault(listOf(google))) }
+        rule.onNodeWithText("Update in Priva").assertIsDisplayed()
+        rule.onNodeWithText("new-sample").assertDoesNotExist()
+        rule.onNodeWithText(google.password).assertDoesNotExist()
+        render("update-password")
+        rule.runOnIdle { request.value = PasswordRequest(target,Submitted(google.identifier,google.password)) }
+        rule.onNodeWithText("This password is already saved.").assertIsDisplayed()
+        rule.onNodeWithText("Update in Priva").assertDoesNotExist()
+    }
+
     @Test fun unlockFeedbackAtLargeType() {
         val session = ViewModelProvider(rule.activity)[Session::class.java]
         val mode = Appearance("Dark",solid = true,reduced = true)
@@ -235,12 +305,12 @@ class HomeTest {
         rule.onNodeWithText("Browse").assertDoesNotExist()
         all.performClick().assertIsSelected()
         val work = section("Accounts & work")
-        val banking = section("Banking & wallets")
-        work.assert(hasContentDescription("3 entries")).assertIsDisplayed()
+        val banking = section("Banking, wallets & credit")
+        work.assert(hasContentDescription("3 items")).assertIsDisplayed()
         render("organized")
         work.performClick().assert(hasStateDescription("Collapsed"))
         rule.onNodeWithContentDescription("2 accounts").assertDoesNotExist()
-        banking.performScrollTo().assert(hasContentDescription("2 entries"))
+        banking.performScrollTo().assert(hasContentDescription("2 items"))
         list.performScrollToNode(hasText("BPI"))
         rule.onNodeWithText("BPI").assertIsDisplayed()
         render("collapsed")
@@ -250,12 +320,12 @@ class HomeTest {
         accounts.performClick().assertIsSelected()
         selector.performClick()
         render("categories")
-        rule.onNode(hasText("Banking & wallets") and isSelectable()).performClick()
+        rule.onNode(hasText("Banking, wallets & credit") and isSelectable()).performClick()
         accounts.assertIsSelected()
         rule.onNodeWithText("BPI").assertIsDisplayed().performClick()
         rule.onNodeWithContentDescription("Back").performClick()
         accounts.assertIsSelected().assertIsDisplayed()
-        rule.onNode(hasText("Banking & wallets") and hasStateDescription("Collapsed")).assertIsDisplayed()
+        rule.onNode(hasText("Banking, wallets & credit") and hasStateDescription("Collapsed")).assertIsDisplayed()
         rule.onNodeWithText("GCash").assertIsDisplayed()
         rule.onNodeWithText("Google").assertDoesNotExist()
         rule.runOnIdle { mode.value = Appearance("Dark") }
@@ -282,7 +352,7 @@ class HomeTest {
         rule.onNodeWithContentDescription("2 accounts").assertIsDisplayed()
         accounts.performClick()
         selector.performClick()
-        rule.onNode(hasText("Banking & wallets") and isSelectable()).performClick()
+        rule.onNode(hasText("Banking, wallets & credit") and isSelectable()).performClick()
         rule.runOnIdle { data.value = Vault(demo) }
         accounts.assertIsSelected()
         selector.assertIsDisplayed()
@@ -347,6 +417,9 @@ class HomeTest {
         rule.onNodeWithContentDescription("Favorites").performClick()
         rule.onNodeWithText("Meralco").assertDoesNotExist()
         rule.onNodeWithText("All").performClick()
+        // All restores the position reached while checking Staging at large type.
+        // Return to the shortcuts before opening the GitHub favorite.
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         rule.onAllNodes(hasText("Work") and hasText("GitHub")).onFirst().assertIsDisplayed().performClick()
         rule.onNodeWithContentDescription("Edit").assertIsDisplayed()
         rule.onNodeWithContentDescription("Back").performClick()
@@ -386,14 +459,14 @@ class HomeTest {
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Library member 2"))
         rule.onNodeWithText("Library member 2").assertIsDisplayed()
         rule.onNodeWithText("Add account").performClick()
-        rule.onNodeWithContentDescription("Customize title").performClick()
-        rule.onNode(hasText("Title") and hasSetTextAction()).assertTextContains(custom)
+        rule.onNodeWithContentDescription("Edit account title").performClick()
+        rule.onNode(hasText("Account title") and hasSetTextAction()).assertTextContains(custom)
         render("editorDouble")
         rule.onNode(hasStateDescription("Collapsed") and hasText("Password")).performScrollTo().performClick()
-        rule.onNodeWithText("Identity only").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Email or username only").performScrollTo().assertIsDisplayed()
         render("methodsDouble")
-        rule.onNodeWithText("Identity only").performClick()
-        rule.onNode(hasStateDescription("Collapsed") and hasText("Identity only")).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Email or username only").performClick()
+        rule.onNode(hasStateDescription("Collapsed") and hasText("Email or username only")).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Save").performScrollTo().assertIsDisplayed()
     }
 }

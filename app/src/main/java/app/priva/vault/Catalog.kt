@@ -3,17 +3,17 @@ package app.priva.vault
 import app.priva.vault.ServiceCategory.*
 
 enum class ServiceCategory(val title: String) {
-    Work("Accounts and work"),
-    Banking("Banking, wallets and credit"),
-    Social("Social and chat"),
-    Utilities("Utilities and internet"),
-    Shopping("Shopping and entertainment"),
+    Work("Accounts & work"),
+    Banking("Banking, wallets & credit"),
+    Social("Social & messaging"),
+    Utilities("Utilities & internet"),
+    Shopping("Shopping & entertainment"),
     Education("Education"),
-    Productivity("Productivity and development"),
-    Food("Fast food and restaurants"),
-    Government("Government and public services"),
+    Productivity("Productivity & development"),
+    Food("Fast food & restaurants"),
+    Government("Government & public services"),
     Games("Games"),
-    Tools("APIs and tools"),
+    Tools("Developer tools"),
     Custom("Custom")
 }
 
@@ -127,6 +127,8 @@ object Catalog {
         service("railway","Railway",Tools,R.drawable.service_railway),
         service("firebase","Firebase",Tools,R.drawable.service_firebase),
         service("cloudflare","Cloudflare",Tools,R.drawable.service_cloudflare),
+        service("cloudinary","Cloudinary",Tools,R.drawable.service_cloudinary,
+            "Cloudinary Console","cloudinary.com",site = "https://console.cloudinary.com/users/login"),
         service("aws","AWS",Tools,R.drawable.service_aws,"Amazon Web Services"),
         service("stripe","Stripe",Tools,R.drawable.service_stripe)
     )

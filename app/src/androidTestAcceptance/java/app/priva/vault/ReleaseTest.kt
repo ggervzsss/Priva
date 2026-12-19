@@ -75,8 +75,8 @@ class ReleaseTest {
     private fun restore() {
         shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $target/.MainActivity")
         tap("Restore backup")
-        selectFixture(automation) { nodes().any { it.text?.toString() == "Open encrypted file" } }
-        control("Open encrypted file")
+        selectFixture(automation) { nodes().any { it.text?.toString() == "Open encrypted backup" } }
+        control("Open encrypted backup")
         type(PORTABLE_KEY)
         tap("Open backup")
         control("Review backup")
@@ -137,7 +137,7 @@ class ReleaseTest {
     }
     private fun copyAndReturn(firstCopy: Boolean) {
         tap("Personal")
-        tap("Copy identifier for Google, Personal")
+        tap("Copy email or username for Google, Personal")
         if (firstCopy) tap("Copy")
         pasteInSecondApp(samples().first().identifier)
         control("Reveal Password")

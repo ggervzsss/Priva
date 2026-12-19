@@ -54,7 +54,7 @@ import androidx.compose.foundation.selection.selectable
                     if (q.validText(80)) Panel {
                         Option(Icons.Outlined.Add,"Use “$q”","Custom service") { select(Catalog.custom(q)) }
                     } else Problem("Use up to 80 characters for a custom name.")
-                } else if (term.isEmpty()) Note("Search or enter a custom service name.")
+                } else if (term.isEmpty()) Note("Search for a service or type a name to add your own.")
             }
             visible.groupBy { it.category.title }.forEach { (name,items) ->
                 item { Heading(name) }
@@ -75,6 +75,12 @@ import androidx.compose.foundation.selection.selectable
             }
         }
     }
+}
+
+private fun variableTemplate(serviceId: String) = when (serviceId) {
+    "google-auth" -> listOf(Variable("GOOGLE_CLIENT_ID"),Variable("GOOGLE_CLIENT_SECRET"))
+    "cloudinary" -> listOf(Variable("CLOUDINARY_URL"))
+    else -> listOf(Variable())
 }
 
 private val environments = listOf("Development","Test","Staging","Production")
@@ -146,8 +152,8 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
     val scroll = rememberScrollState()
     val nameErrors = draft.variables.map { variable ->
         when {
-            !variablePattern.matches(variable.name) -> "Start with a letter or underscore. Use up to 128 ASCII letters, digits or underscores."
-            draft.variables.count { it.name == variable.name } > 1 -> "Use a different name in this group."
+            !variablePattern.matches(variable.name) -> "Use up to 128 letters (A–Z, a–z), digits or underscores. Don’t start with a digit."
+            draft.variables.count { it.name == variable.name } > 1 -> "Each variable needs a unique name."
             else -> null
         }
     }
@@ -159,7 +165,7 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
         when {
             methodsOpen -> methodsOpen = false
             subpage -> show(EditorPage.Form)
-            dirty -> ask(ConfirmationDialog("Discard changes?","Your unsaved changes will be lost.",
+            dirty -> ask(ConfirmationDialog("Discard changes?","You’ll lose the changes you made on this screen.",
                 "Discard changes","Keep editing",danger = true,accept = discard))
             else -> back()
         }
@@ -176,16 +182,19 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
         val remove = existing != null && existing.password.isNotEmpty() && candidate.password.isEmpty()
         val changeIdentity = linkedCount > 0 && existing?.sameIdentity(candidate) != true
         val warning = buildList {
-            if (remove) add("Saving will remove the stored password for ${first.title} from Priva. This won’t change your sign-in on the service.")
-            if (remove && first.appPin != null) add("This will also unlink the Android app.")
-            if (changeIdentity) add("This changes the sign-in path shown for $linkedCount linked " +
+            if (remove) add("Priva will remove the saved password for ${first.title}. Your password at the service won’t change.")
+            if (remove && first.appPin != null) add("Priva will also remove the Autofill link to the app for this account.")
+            if (changeIdentity) add("This changes the sign-in details Priva shows for $linkedCount linked " +
                 if (linkedCount == 1) "service." else "services.")
-            if (match != null) add(match.title + " / " + match.summary + " already exists. Saving another keeps both items.")
+            if (match != null) {
+                add(match.title + " / " + match.summary + " is already in your vault. Saving keeps both items.")
+                if (!remove && !changeIdentity) add("Viewing the saved item discards your unsaved changes.")
+            }
         }.joinToString("\n\n")
         when {
-            remove || changeIdentity -> ask(ConfirmationDialog(if (remove) "Remove saved password?" else "Update linked services?",
+            remove || changeIdentity -> ask(ConfirmationDialog(if (remove) "Remove saved password?" else "Change sign-in details?",
                 warning,"Save changes","Keep editing",danger = remove,accept = ::save))
-            match != null -> ask(ConfirmationDialog("Similar item found",warning,"Save another","Review existing",
+            match != null -> ask(ConfirmationDialog("Similar item found",warning,if (existing == null) "Save another" else "Save changes","View saved item",
                 alternative = { open(match.id) },accept = ::save))
             else -> save()
         }
@@ -208,10 +217,11 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
             show(EditorPage.Form)
         }
         else if (page == EditorPage.FirstService || page == EditorPage.ChangeService) PickerPage(dev,::leave) { service ->
-            val suggest = dev && service.id == "google-auth" && draft.variables == listOf(Variable())
+            // Only replace a blank row or an untouched template when switching services.
+            val suggest = dev && (draft.variables == listOf(Variable()) || draft.variables == variableTemplate(draft.serviceId))
             draft = draft.copy(serviceId = service.id,serviceName = service.name,
                 title = if (!dev && (draft.title.isEmpty() || draft.title == draft.serviceName)) service.name else draft.title,
-                variables = if (suggest) listOf(Variable("GOOGLE_CLIENT_ID"),Variable("GOOGLE_CLIENT_SECRET")) else draft.variables)
+                variables = if (suggest) variableTemplate(service.id) else draft.variables)
             show(EditorPage.Form)
         } else Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally) {
             val title = when {
@@ -221,7 +231,7 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
                 else -> "Edit account"
             }
             Top(title,::leave) {
-                if (!dev && !editTitle) Action(Icons.Outlined.Edit,"Customize title") { methodsOpen = false; editTitle = true }
+                if (!dev && !editTitle) Action(Icons.Outlined.Edit,"Edit account title") { methodsOpen = false; editTitle = true }
             }
             val docked = !dev && LocalWindowInfo.current.containerSize.height >= with(LocalDensity.current) { 540.dp.roundToPx() } &&
                 LocalDensity.current.fontScale <= 1.5f && !WindowInsets.isImeVisible
@@ -236,8 +246,8 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
                 }
                 Gap(14)
                 if (dev || editTitle) {
-                    Field(if (dev) "Project" else "Title",draft.title,
-                        issue = if (check && !draft.title.validText(100)) "Enter 1–100 characters." else null) {
+                    Field(if (dev) "Project" else "Account title",draft.title,
+                        issue = if (check && !draft.title.validText(100)) "Enter a name of up to 100 characters." else null) {
                         draft = draft.copy(title = it)
                     }
                     Gap(10)
@@ -254,7 +264,7 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
                         }
                     }
                     if (custom) Field("Custom environment",draft.environment) { draft = draft.copy(environment = it) }
-                    if (check && !draft.environment.validText(40)) Problem("Choose an environment or enter up to 40 characters.")
+                    if (check && !draft.environment.validText(40)) Problem("Choose an environment or enter a name of up to 40 characters.")
                     draft.variables.forEachIndexed { index, variable ->
                         val requester = remember { FocusRequester() }
                         val bring = remember { BringIntoViewRequester() }
@@ -281,7 +291,7 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
                             if (check) nameErrors[index] else null) { update(variable.copy(name = it)) }
                         Gap(12)
                         SecretField("Value",variable.value,"variable$index",
-                            if (check && !variable.value.validSecret()) "Enter 1–16,384 UTF-8 bytes." else null,true) {
+                            if (check) secretIssue(variable.value,password = false) else null,true) {
                             update(variable.copy(value = it))
                         }
                     }
@@ -292,8 +302,8 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
                         draft = draft.copy(variables = draft.variables + Variable())
                     }) { Icon(Icons.Outlined.Add,null); Text("Add variable") }
                 } else {
-                    Field("Account nickname (optional)",draft.label.orEmpty(),placeholder = "Personal, Work, Business…",
-                        issue = if (check && draft.label?.validText(60) == false) "Enter up to 60 characters or leave blank." else null) {
+                    Field("Account nickname (optional)",draft.label.orEmpty(),placeholder = "Personal or Work",
+                        issue = if (check && draft.label?.validText(60) == false) "Use up to 60 characters or leave this blank." else null) {
                         draft = draft.copy(label = it.ifEmpty { null })
                     }
                     SignInFields(draft,provider,chains.byId[provider?.providerId],linkedCount,check,methodsOpen,
@@ -306,14 +316,14 @@ private enum class EditorPage { FirstService, Form, ChangeService, Provider, App
                 }
                 if (!docked) {
                     Gap(24)
-                    if (check && runCatching { candidate.validate() }.isFailure) Problem("Check the highlighted fields above.")
+                    if (check && runCatching { candidate.validate() }.isFailure) Problem("Review the fields marked with an error.")
                     Primary(saveText,action = ::submit)
                 }
             }
             if (docked) {
                 Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()
                     .padding(horizontal = 16.dp,vertical = 10.dp).dockGlass().padding(10.dp)) {
-                    if (check && runCatching { candidate.validate() }.isFailure) Problem("Check the highlighted fields.")
+                    if (check && runCatching { candidate.validate() }.isFailure) Problem("Review the fields marked with an error.")
                     Primary(saveText,action = ::submit)
                 }
             }

@@ -25,7 +25,7 @@ enum class Operation(val label: String) {
     Save("Saving changes…"), Delete("Deleting item…"), Merge("Importing backup…"),
     Export("Saving and verifying backup…")
 }
-internal const val biometricFallback = "Biometrics are unavailable. Use your vault passphrase."
+internal const val biometricFallback = "Couldn’t verify with biometrics. Use your vault passphrase."
 
 enum class ErrorTarget { Page, Passphrase, Biometrics, BiometricReset }
 
@@ -249,9 +249,15 @@ class Session internal constructor(app: Application, private val copies: Copies)
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 if (generation == now.generation) error(when (e) {
-                    is AttemptStorageFailure -> "Couldn’t save the unlock attempt. Check available storage and try again."
-                    is NewerFormat -> "Open this backup with a newer version of Priva."
-                    is LimitExceeded -> "The file or vault is too large. Choose fewer items or a smaller file."
+                    is AttemptStorageFailure -> "Priva couldn’t record this unlock attempt. Check your phone’s storage and try again."
+                    is NewerFormat -> if (operation == Operation.Inspect) "Update Priva to open this backup."
+                        else "Update Priva to open this vault."
+                    is LimitExceeded -> when (operation) {
+                        Operation.Inspect -> "This backup is too large. Choose a smaller backup."
+                        Operation.Merge -> "The vault would be too large. Import fewer items."
+                        Operation.Save -> "The vault would be too large. Reduce the number or size of items."
+                        else -> "The vault is too large for this version of Priva."
+                    }
                     else -> message
                 },target)
             } finally {
@@ -275,15 +281,16 @@ class Session internal constructor(app: Application, private val copies: Copies)
             backup = null, restoreNew = false, verified = false)
         last = elapsedRealtime()
     }
-    fun create(pass: String) = runTask(Operation.Create,"Couldn’t create the vault. Check device storage and retry.") {
-        val records = now.backup?.records.orEmpty()
+    fun create(pass: String) = runTask(Operation.Create,"Couldn’t create the vault. Check your phone’s storage and try again.") {
+        val backup = now.backup
+        val records = backup?.records.orEmpty()
         enter(repo.create(Vault(records),pass),true)
-        state.value = now.copy(incoming = null, notice = if (records.isEmpty()) null else
-            "Restored " + records.size + " items. Check your logins and developer secrets.")
+        state.value = now.copy(incoming = null, notice = if (backup == null) null else
+            "Restored ${itemCount(records.size)}. Check your vault and keep your backup safe.")
     }
     fun unlock(pass: String, verified: (() -> Unit)? = null) =
         runTask(if (verified == null) Operation.Open else Operation.Verify,
-            "Check your passphrase and try again.",ErrorTarget.Passphrase) {
+            "Check your vault passphrase and try again.",ErrorTarget.Passphrase) {
             val opened = repo.unlock(pass)
             if (verified == null) enter(opened)
             else opened.use {
@@ -298,7 +305,7 @@ class Session internal constructor(app: Application, private val copies: Copies)
         state.value = now.copy(verified = false)
     }
     fun rotate(current: String, next: String, done: () -> Unit) =
-        runTask(Operation.Change,"Couldn’t change the passphrase. Check the current phrase and available storage.") {
+        runTask(Operation.Change,"Couldn’t change your vault passphrase. Check your current passphrase and available storage.") {
             repo.unlock(current).use { require(MessageDigest.isEqual(it.key.raw,key!!.raw)) }
             val rotated = key!!.duplicate().use { repo.rotate(it,next,now.vault!!) }
             enter(rotated,true)
@@ -308,7 +315,7 @@ class Session internal constructor(app: Application, private val copies: Copies)
     fun disableBio() {
         runCatching { bio.disable() }
             .onSuccess { if (!bio.enabled) confirm(Confirmation.BioOff) }
-            .onFailure { error("Couldn’t remove biometrics. Try again.") }
+            .onFailure { error("Couldn’t turn off biometric unlock. Try again.") }
         state.value = now.copy(bioEnabled = bio.enabled)
     }
     fun enableBiometrics(activity: Activity, phrase: String, done: () -> Unit) =
@@ -327,8 +334,8 @@ class Session internal constructor(app: Application, private val copies: Copies)
         fun failed(result: BiometricResult) {
             when {
                 result == BiometricResult.Cancelled -> Unit
-                enroll -> error("Biometric unlock couldn’t be enabled. Try again in Security.")
-                !bio.enabled -> error("Biometric unlock was reset. Use your passphrase, then enable it again in Security.",
+                enroll -> error("Couldn’t turn on biometric unlock. Try again in Settings under Security.")
+                !bio.enabled -> error("Biometric unlock was reset. Use your vault passphrase, then turn it on again in Settings under Security.",
                     ErrorTarget.BiometricReset)
                 result == BiometricResult.LockedOut -> error("Too many biometric attempts. Use your vault passphrase.",
                     ErrorTarget.Biometrics)
@@ -406,30 +413,30 @@ class Session internal constructor(app: Application, private val copies: Copies)
     fun selected(uri: Uri?, rejected: Boolean = false) {
         picking = false
         resumeItem = null
-        state.value = now.copy(incoming = uri, errorTarget = ErrorTarget.Page, error = if (rejected) "Choose one file from local Downloads." else null)
+        state.value = now.copy(incoming = uri, errorTarget = ErrorTarget.Page, error = if (rejected) "Choose one backup file from Downloads on this phone." else null)
     }
     fun cancelImport() {
         state.value = now.copy(incoming = null, backup = null, restoreNew = false, error = null)
     }
-    fun inspect(pass: String) = runTask(Operation.Inspect,"Wrong passphrase or damaged backup.") {
+    fun inspect(pass: String) = runTask(Operation.Inspect,"Couldn’t open the backup. Check the backup passphrase and file, then try again.") {
         val backup = try { repo.restore(now.incoming!!,pass) }
         catch (e: IllegalStateException) {
             if (e.message == "Use local Downloads") {
-                error("Copy the file to local Downloads first, then select it there.")
+                error("Copy the backup to Downloads on this phone, then choose it there.")
                 return@runTask
             }
             throw e
         }
         state.value = now.copy(backup = backup)
     }
-    fun merge(plan: Merge, choices: List<Choice>) = runTask(Operation.Merge,"Couldn’t import. Check the vault limits and storage.") {
+    fun merge(plan: Merge, choices: List<Choice>) = runTask(Operation.Merge,"Couldn’t import the backup. Check available storage or try importing fewer items.") {
         if (now.vault == null) state.value = now.copy(restoreNew = true)
         else {
             require(plan.vault == now.vault)
             val updated = withContext(Dispatchers.Default) { plan.apply(choices) }
             commit(updated)
             cancelImport()
-            state.value = now.copy(notice = counts(choices) + ". Check a login and a developer group.")
+            state.value = now.copy(notice = importSummary(choices,completed = true))
         }
     }
     fun export(pass: String, filename: String,done: () -> Unit) =
@@ -443,15 +450,12 @@ class Session internal constructor(app: Application, private val copies: Copies)
             val v = now.vault!!
             val (name,history) = key!!.duplicate().use { repo.export(v,it,pass,filename) }
             state.value = now.copy(vault = history ?: v, verified = false,
-                notice = if (history == null) "Backup saved. Last backup date unavailable."
-                else "Saved $name in Downloads/Priva\n" + v.records.size + " items verified at " + localTime(history.lastExport!!))
+                notice = if (history == null) "Backup saved and verified. Priva couldn’t update the last backup date."
+                else "Saved $name in Downloads/Priva\n" + itemCount(v.records.size) + " verified on " + localTime(history.lastExport!!))
             done()
         }
 }
 
-fun counts(choices: List<Choice>) =
-    "Add " + choices.count { it == Choice.Add || it == Choice.Both } +
-        ", replace " + choices.count { it == Choice.Replace } + ", skip " + choices.count { it == Choice.Skip }
 fun localTime(s: String) = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy 'at' HH:mm")
     .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(s))
 

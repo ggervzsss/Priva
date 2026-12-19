@@ -101,7 +101,7 @@ class DeviceTest {
             }
         }
         rule.onNodeWithText("Select an item").assertDoesNotExist()
-        rule.onNodeWithText("Restore backup").assertExists()
+        rule.onNodeWithText("Import backup").assertExists()
         render("expanded-empty",h)
         rule.runOnIdle {
             vault.value = Vault(listOf(Record(serviceId = "google",serviceName = "Google",
@@ -110,10 +110,10 @@ class DeviceTest {
         rule.onNodeWithText("Select an item").assertExists()
         rule.onNodeWithContentDescription("Favorites").performClick()
         rule.onNodeWithText("No item selected").assertExists()
-        rule.onNodeWithText("Clear filters").assertExists()
+        rule.onNodeWithText("Show all items").assertExists()
         render("expanded-none",h)
         rule.runOnIdle { scale.value = 2f }
-        rule.onNodeWithText("Clear filters").performScrollTo()
+        rule.onNodeWithText("Show all items").performScrollTo()
         render("expanded-large",h)
     }
 

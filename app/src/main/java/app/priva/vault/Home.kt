@@ -65,7 +65,7 @@ import androidx.compose.foundation.selection.selectableGroup
                 if (prefix.isNotEmpty()) Note("$prefix ·")
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     ServiceMark(provider.service,16.dp)
-                    Note(provider.service.name + (provider.summary.takeIf { it != item.label && (provider.label != null || provider.identifier.isNotBlank()) }?.let { " · $it" } ?: ""))
+                    Note("Via " + provider.service.name + (provider.summary.takeIf { it != item.label && (provider.label != null || provider.identifier.isNotBlank()) }?.let { " · $it" } ?: ""))
                 }
             }
         } else Note(if (item.title == item.service.name) item.summary else item.service.name + " / " + item.summary)
@@ -203,7 +203,7 @@ private val VaultFilter.categoryLabel get() = if (this == VaultFilter.Accounts) 
         Text(section.category.title,Modifier.weight(1f),style = type.titleMedium)
         val count = section.count
         Text(count.toString(),Modifier.clearAndSetSemantics {
-            contentDescription = if (count == 1) "1 entry" else "$count entries"
+            contentDescription = itemCount(count)
         },style = type.labelLarge,color = colors.onSurfaceVariant)
         Icon(Icons.Outlined.KeyboardArrowDown,null,Modifier.size(22.dp).rotate(rotation),tint = colors.onSurfaceVariant)
     }
@@ -218,7 +218,7 @@ private val VaultFilter.categoryLabel get() = if (this == VaultFilter.Accounts) 
             ServiceMark(item.service,54.dp)
             if (provider != null) Box(Modifier.align(Alignment.BottomEnd).raised(CircleShape,2)
                 .background(colors.surface,CircleShape).padding(6.dp)
-                .semantics { contentDescription = "Sign in with " + provider.service.name }) {
+                .semantics { contentDescription = "Uses ${provider.service.name} for sign-in" }) {
                 ServiceMark(provider.service,22.dp)
             }
         }
@@ -307,11 +307,11 @@ private val VaultFilter.categoryLabel get() = if (this == VaultFilter.Accounts) 
                         Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp,vertical = 44.dp),horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(if (empty) Icons.Outlined.Key else Icons.Outlined.SearchOff,null,Modifier.size(54.dp),tint = colors.primary)
                             Gap(16)
-                            Text(if (empty) "Save your first login or API key." else "No matching items",
+                            Text(emptyVaultMessage(empty,filter,query),
                                 style = type.headlineSmall,textAlign = TextAlign.Center)
                             Gap(10)
-                            if (empty) TextButton(onClick = { activity.pick() }) { Text("Restore backup") }
-                            else TextButton(onClick = { search(""); change(VaultFilter.All) }) { Text("Clear filters") }
+                            if (empty) TextButton(onClick = { activity.pick() }) { Text("Import backup") }
+                            else TextButton(onClick = { search(""); change(VaultFilter.All) }) { Text(if (query.isBlank()) "Show all items" else "Clear search and filters") }
                         }
                     }
                     if (favorites.isNotEmpty()) {

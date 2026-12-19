@@ -90,7 +90,7 @@ import kotlin.math.roundToInt
                 },onValueChangeFinished = { session.rememberGenerator(options) },
                     modifier = Modifier.semantics { contentDescription = "Password length"; stateDescription = "$length characters" })
             }
-            Heading("Include")
+            Heading("Character types")
             Panel {
                 Alphabet.entries.forEach { group ->
                     val selected = group in groups
@@ -101,10 +101,10 @@ import kotlin.math.roundToInt
             }
             Gap()
             if (groups.size == 1) {
-                Note("Keep at least one character type. A longer password is safer with fewer character types.")
+                Note("Keep at least one type selected. To turn this one off, select another type first.")
                 Gap()
             }
-            Note("Copy and paste anywhere. Priva remembers your settings and keeps no password history.")
+            Note("Priva saves your settings but keeps no password history. Copy this password before you leave or change a setting.")
             if (!docked) { Gap(18); CopyButton() }
         }
         if (docked) {

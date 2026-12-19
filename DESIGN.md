@@ -152,7 +152,7 @@ Use Android’s default Material sans for body and labels. Body large carries va
 Use a 20 dp content inset. Keep 14 dp between the service mark and text. Let captions and tags wrap as text grows. Keep all four Home tabs visible. Use two rows at large text sizes or narrow widths. Give icon actions and filters at least 48 dp in each direction.
 
 - At 700 dp, welcome places the shield and introduction beside the actions.
-- At 840 dp, a populated vault splits into list and detail panes with weights of 1 and 1.1. A new vault stays in one centered column up to 580 dp wide. A filtered list with no matches keeps both panes and offers Clear filters.
+- At 840 dp, a populated vault splits into list and detail panes with weights of 1 and 1.1. A new vault stays in one centered column up to 580 dp wide. A filtered list with no matches keeps both panes and offers Show all items or Clear search and filters.
 - Standard scrolling pages cap at 580 dp and the editor at 600 dp. Leave 104 dp below the list so the final row can scroll clear of Add.
 
 ## Elevation & Depth
@@ -177,6 +177,14 @@ Panels, fields and full-width actions share rounded corners (16 dp). Group rows 
 - **Motion** uses a spring for filter tint and animates list changes. When a new form replaces the previous step immediately, slide it 16 dp into place at full opacity. Reserve overlapping fades for page changes where the outgoing page is still visible. Reduce motion switches filters instantly, removes row animation and opens Add in a dialog in place of a sheet.
 - **Feedback** appears in a single bottom overlay inside the secure window. Keep the header, list position and input layout steady. Use the inverse surface, a tonal check or warning icon and a 48 dp close target for warnings and longer notices. Leave space above the dock and keyboard. Keep authentication guidance and field validation next to the relevant controls.
 - **Back navigation** keeps the glass background still and both pages at full size. Fade the outgoing page as it moves 16 dp and bring the previous page in from 32 dp away. Orient the slide to the swipe edge for gestures and the layout direction for buttons. Let Android drive progress and cancellation. Skip the slide and fade when Reduce motion is on.
+
+## Interface wording
+
+- Call a saved account or developer secret an **item** when either type can appear. A **service** is the app or site. An **account** is one saved set of sign-in details for that service. An **account nickname** distinguishes accounts, such as Personal and Work.
+- Under **Sign-in details**, use **Password**, **Another account** or **Email or username only**. A saved link shows the **Sign-in account** or a short **Via Google** caption. **Linked services** shows the other direction. Use **Sign-in chain** for multiple steps. Priva cannot tell whether a session is active.
+- Use **unlock** for opening Priva and **verify** for authorizing an action. Specify **vault passphrase**, **backup passphrase** or **password** according to what the user needs. Reserve **Autofill** for filling in credentials in an app or on a website.
+- **Export encrypted backup** creates a file. **Import backup** brings items into an existing vault. **Restore backup** starts a new vault. Distinguish proposed changes from completed results and describe what stays in previous backups.
+- Use sentence case and action verbs on controls. Tell people which copy changes, what they might lose and how to proceed. Keep passwords and secret values out of feedback and accessibility labels.
 
 ## Do's and Don'ts
 

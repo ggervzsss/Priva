@@ -22,7 +22,7 @@ internal val loginSuggestions = mapOf(
     "render" to "https://dashboard.render.com/login",
     "vercel" to "https://vercel.com/login",
     "supabase" to "https://supabase.com/dashboard/sign-in"
-) + listOf("pup-sis","zoom","expo","figma","netlify","iskolar","nbi","roblox","ely").associateWith {
+) + listOf("pup-sis","zoom","expo","figma","netlify","iskolar","nbi","roblox","ely","cloudinary").associateWith {
     requireNotNull(Catalog.all.getValue(it).website)
 }
 
@@ -46,10 +46,10 @@ internal val loginSuggestions = mapOf(
         Gap(6)
         val origin = httpsOrigin(draft.website)
         when {
-            origin != null -> Note("Priva can fill on $origin across all pages.")
-            draft.website != null -> Note("Saved for reference only. Enter the full HTTPS address to enable autofill.")
+            origin != null -> Note("Priva can offer this password on any page at $origin in Chrome.")
+            draft.website != null -> Note("For reference only. For Autofill, enter the full HTTPS sign-in address.")
             else -> {
-                Note("Enter the exact HTTPS sign-in address for Chrome.")
+                Note("For Chrome, enter the exact HTTPS address where you sign in.")
                 if (suggestion != null) {
                     TextButton(onClick = { update(draft.copy(website = suggestion)) }) {
                         Text("Use $suggestion")
@@ -59,14 +59,18 @@ internal val loginSuggestions = mapOf(
         }
         Gap()
         if (draft.appPin == null) Panel {
-            Option(Icons.Outlined.Key,"Link an app","Choose an installed app for autofill",pickApp)
+            Option(Icons.Outlined.Key,"Link an app","Choose an installed app for Autofill",pickApp)
         } else LinkedApp(draft.appPin) { update(draft.copy(appPin = null)) }
         Heading("Additional details")
-    } else Gap(12)
-    Field("Notes (optional)",draft.notes.orEmpty(),single = false,placeholder = "What do you want to remember?",
+    } else {
+        Gap(6)
+        Note("This website is for reference only. Autofill requires a saved password.")
+        Gap(12)
+    }
+    Field("Notes (optional)",draft.notes.orEmpty(),single = false,placeholder = "Details to remember",
         issue = if (check && draft.notes?.validText(2000) == false) "Use up to 2,000 characters." else null) {
         update(draft.copy(notes = it.ifEmpty { null }))
     }
     Gap(6)
-    Note("Notes stay in your vault and are never filled in.")
+    Note("Priva never fills in your notes.")
 }

@@ -145,7 +145,7 @@ class PrivaAutofill : AutofillService() {
                 val login = Submitted(read(requireNotNull(form.username)),read(form.password))
                 Handoffs.form(this@PrivaAutofill,PasswordRequest(form.target,login,form.fields)).intentSender
             }.getOrNull()
-            if (sender == null) callback.onFailure("Priva couldn’t verify this login.") else callback.onSuccess(sender)
+            if (sender == null) callback.onFailure("Priva couldn’t verify this sign-in request.") else callback.onSuccess(sender)
         }
     }
 }

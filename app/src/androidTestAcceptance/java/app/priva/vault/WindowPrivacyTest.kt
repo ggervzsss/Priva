@@ -91,9 +91,70 @@ class WindowPrivacyTest {
         rule.onNodeWithText("Search services").performTextInput(name)
         tap(name)
         if (!fromProvider) {
-            chooseMethod("Sign in with another account")
+            chooseMethod("Another account")
             tap("Choose an account")
         }
+    }
+
+    @Test fun cloudinaryAccountAndSecret() {
+        action { set(Appearance("Light",reduced = true)) }
+        action { create(TEST_KEY) }
+        action { dismiss() }
+        fun pick(query: String) {
+            rule.onNodeWithText("Search services").performTextInput(query)
+            rule.onNodeWithText("Use “$query”").assertDoesNotExist()
+            rule.onNodeWithText("Cloudinary").assertIsDisplayed()
+            tap("Cloudinary")
+        }
+
+        icon("Add")
+        tap("Account")
+        pick("console.cloudinary.com")
+        field("Email or username","media@example.test")
+        rule.runOnIdle { inputs(root).single { it.hint == "Password" }.setText("synthetic") }
+        val site = "https://console.cloudinary.com/users/login"
+        tap("Use $site")
+        tap("Save")
+        val account = session.now.vault!!.records.single()
+        assertEquals("cloudinary",account.serviceId)
+        assertEquals(site,account.website)
+        assertNull(account.appPin)
+        render("cloudinary-account")
+        icon("Back")
+
+        action { set(Appearance("Dark",reduced = true)) }
+        icon("Add")
+        tap("Developer secret")
+        pick("cloudinary.com")
+        rule.onNodeWithText("CLOUDINARY_URL").assertExists()
+        tap("Cloudinary")
+        rule.onNodeWithText("Search services").performTextInput("Brevo")
+        tap("Brevo")
+        rule.onNodeWithText("CLOUDINARY_URL").assertDoesNotExist()
+        tap("Brevo")
+        pick("Cloudinary Console")
+        field("Project","Media")
+        tap("Staging")
+        val value = "synthetic-media-value"
+        rule.runOnIdle { inputs(root).single { it.hint == "Value" }.setText(value) }
+        tap("Save")
+        val secret = session.now.vault!!.records.single { it.dev }
+        assertEquals("cloudinary",secret.serviceId)
+        assertEquals(listOf(Variable("CLOUDINARY_URL",value)),secret.variables)
+        assertNull(secret.website)
+        rule.onNodeWithText(value,useUnmergedTree = true).assertDoesNotExist()
+        render("cloudinary-secret")
+        action { lock() }
+        action { unlock(TEST_KEY) }
+        assertEquals(listOf(account,secret),session.now.vault!!.records)
+        icon("Back")
+        rule.onNode(hasText("Accounts") and isSelectable()).performClick()
+        rule.onNodeWithText("Cloudinary").assertIsDisplayed()
+        rule.onNodeWithText(account.summary).assertIsDisplayed()
+        rule.onNodeWithText("Media").assertDoesNotExist()
+        rule.onNode(hasContentDescription("Developer secrets") and isSelectable()).performClick()
+        rule.onNodeWithText("Media").assertIsDisplayed()
+        rule.onNodeWithText(account.summary).assertDoesNotExist()
     }
 
     @Test fun catalogWorkflow() {
@@ -119,20 +180,20 @@ class WindowPrivacyTest {
         icon("Back")
         pick("McDo","McDonald's")
         rule.onNodeWithText("Service website · https://www.mcdonalds.com.ph").assertExists()
-        chooseMethod("Identity only")
+        chooseMethod("Email or username only")
         field("Email or username","demo@example.test")
         tap("Save")
         val food = session.now.vault!!.records.single { it.serviceId == "mcdonalds" }
         assertNull(food.website)
         icon("Back")
         pick("WuWa","Wuthering Waves")
-        chooseMethod("Sign in with another account")
+        chooseMethod("Another account")
         tap("Choose an account")
-        rule.onNodeWithText("Search accounts or providers").performTextInput("MS Teams")
+        rule.onNodeWithText("Search accounts or services").performTextInput("MS Teams")
         rule.onNodeWithText("Use “MS Teams”").assertDoesNotExist()
         tap("Microsoft Teams")
         field("Email or username","school@example.test")
-        tap("Use this identity")
+        tap("Use this account")
         tap("Save")
         action { lock() }
         action { unlock(TEST_KEY) }
@@ -162,7 +223,8 @@ class WindowPrivacyTest {
         action { dismiss(); clearFeedback() }
         icon("Settings")
         tap("Autofill & passwords")
-        rule.onNodeWithText("Credential Manager").assertIsDisplayed()
+        val manager = rule.onNodeWithText("Credential Manager")
+        if (android.os.Build.VERSION.SDK_INT >= 35) manager.assertIsDisplayed() else manager.assertDoesNotExist()
         render("provider")
         icon("Back")
         icon("Back")
@@ -170,22 +232,22 @@ class WindowPrivacyTest {
         icon("Edit")
         render("edit")
         rule.onNode(hasStateDescription("Collapsed") and hasText("Password")).performClick()
-        rule.onNodeWithText("Sign in with another account").assertIsDisplayed()
+        rule.onNodeWithText("Another account").assertIsDisplayed()
         render("choices")
         icon("Back")
-        rule.onNodeWithText("Identity only").assertDoesNotExist()
+        rule.onNodeWithText("Email or username only").assertDoesNotExist()
         rule.onNodeWithText("Edit account").assertIsDisplayed()
         rule.onNodeWithText("Use https://accounts.google.com").performScrollTo().assertIsDisplayed()
         render("autofill")
         tap("Use https://accounts.google.com")
-        rule.onNodeWithText("Priva can fill on https://accounts.google.com across all pages.").assertExists()
+        rule.onNodeWithText("Priva can offer this password on any page at https://accounts.google.com in Chrome.").assertExists()
         field("Notes (optional)","Synthetic note")
         tap("Link an app")
         rule.waitUntil(15000) { rule.onAllNodes(hasText("Check the app name",substring = true)).fetchSemanticsNodes().isNotEmpty() }
         // Exercise a row beyond the old six-result cutoff without recording installed app names.
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(8)
         rule.onNodeWithText("Search installed apps").performTextInput("nonexistent.app.example")
-        rule.onNodeWithText("No matches").assertExists()
+        rule.onNodeWithText("No matching apps").assertExists()
         tap("Show all apps")
         rule.onNodeWithText("Search installed apps").performTextInput("app.priva.testlogin")
         rule.waitUntil(10000) { rule.onAllNodesWithText("app.priva.testlogin").fetchSemanticsNodes().size >= 2 }
@@ -225,19 +287,19 @@ class WindowPrivacyTest {
         action { dismiss(); clearFeedback() }
         openPersonalShortcut()
         icon("Edit")
-        rule.onNode(hasText("Title") and hasSetTextAction()).assertTextContains(record.title)
-        rule.onNodeWithText("Identity only").assertDoesNotExist()
+        rule.onNode(hasText("Account title") and hasSetTextAction()).assertTextContains(record.title)
+        rule.onNodeWithText("Email or username only").assertDoesNotExist()
         icon("Reveal Password")
         assertEquals("password",session.now.reveal)
         val trace = WindowTrace(rule)
         trace.measure("Sign-in dropdown") {
             rule.onNode(hasStateDescription("Collapsed") and hasText("Password")).performClick()
-            rule.onNodeWithText("Identity only").assertIsDisplayed()
+            rule.onNodeWithText("Email or username only").assertIsDisplayed()
             render("methods",dialog = true)
             androidx.test.espresso.Espresso.pressBack()
-            rule.onNodeWithText("Identity only").assertDoesNotExist()
+            rule.onNodeWithText("Email or username only").assertDoesNotExist()
             rule.onNodeWithText("Edit account").assertIsDisplayed()
-            chooseMethod("Identity only")
+            chooseMethod("Email or username only")
         }
         trace.assertContinuous()
         render("identityonly")
@@ -249,7 +311,7 @@ class WindowPrivacyTest {
         chooseMethod("Password")
         rule.onNodeWithContentDescription("Reveal Password").assertExists()
         rule.onNodeWithText("Unlink app").assertExists()
-        chooseMethod("Identity only")
+        chooseMethod("Email or username only")
         tap("Save changes")
         tap("Save changes")
         val identity = session.now.vault!!.records.single()
@@ -298,8 +360,8 @@ class WindowPrivacyTest {
         tap("Add Google account")
         rule.onNodeWithText("New account").assertExists()
         rule.onNodeWithText("Choose a service").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Customize title").performClick()
-        rule.onNode(hasText("Title") and hasSetTextAction()).assertTextContains("Google")
+        rule.onNodeWithContentDescription("Edit account title").performClick()
+        rule.onNode(hasText("Account title") and hasSetTextAction()).assertTextContains("Google")
         icon("Back")
         tap("School")
         icon("Edit")
@@ -318,7 +380,7 @@ class WindowPrivacyTest {
         icon("Back")
         icon("Back")
         tap("Add Render account")
-        chooseMethod("Sign in with another account")
+        chooseMethod("Another account")
         tap("Choose an account")
         tap(school.identifier)
         field("Account nickname (optional)","Project")
@@ -498,7 +560,7 @@ class WindowPrivacyTest {
         tap("GitHub")
         render("chain-middle")
         assertEquals(github.id,session.detail)
-        rule.onNodeWithText("Used to sign in to").assertIsDisplayed()
+        rule.onNodeWithText("Linked services").assertIsDisplayed()
         tap("View Google account")
         tap("Through GitHub")
         rule.onNodeWithText("Via GitHub").assertIsDisplayed()
@@ -516,15 +578,15 @@ class WindowPrivacyTest {
         tap("GitHub")
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Delete account"))
         tap("Delete account")
-        tap("Review linked accounts")
-        rule.onNodeWithText("Used to sign in to").assertIsDisplayed()
+        tap("Review linked services")
+        rule.onNodeWithText("Linked services").assertIsDisplayed()
         icon("Edit")
         tap(personal.identifier)
         rule.onNodeWithText("Render").assertDoesNotExist()
         rule.onNodeWithText("studio-dev").assertDoesNotExist()
         tap(work.identifier)
         tap("Save changes")
-        rule.onNodeWithText("Update linked services?").assertExists()
+        rule.onNodeWithText("Change sign-in details?").assertExists()
         tap("Save changes")
         val latest = session.now.vault!!
         assertEquals(work,SignInChains(latest.records).providers(service.id).last())
@@ -554,7 +616,7 @@ class WindowPrivacyTest {
         tap("Google")
         field("Email or username","work@example.test")
         field("Account nickname (optional)","Work")
-        tap("Use this identity")
+        tap("Use this account")
         assertEquals(1,session.now.vault!!.records.size)
         field("Account nickname (optional)","Studio")
         androidx.test.espresso.Espresso.closeSoftKeyboard()
@@ -578,7 +640,7 @@ class WindowPrivacyTest {
         render("linkedservice")
         tap("View Google account")
         rule.onNodeWithText("No password saved").assertExists()
-        rule.onNode(hasContentDescription("Copy identifier for Google",substring = true)).assertIsDisplayed()
+        rule.onNode(hasContentDescription("Copy email or username for Google",substring = true)).assertIsDisplayed()
         startService("Render",true)
         field("Service username (optional)","discard-me")
         icon("Back")
@@ -596,16 +658,16 @@ class WindowPrivacyTest {
         val trace = WindowTrace(rule)
         trace.measure("Protected identity") {
             tap("Delete account")
-            rule.onNodeWithText("Account still in use").assertExists()
-            tap("Review linked accounts")
+            rule.onNodeWithText("Can’t delete this account yet").assertExists()
+            tap("Review linked services")
         }
         trace.assertContinuous()
         tap("Render")
         tap("View Google account")
         icon("Edit")
-        rule.onNode(hasStateDescription("Collapsed") and hasText("Identity only")).performClick()
-        rule.onNodeWithText("Sign in with another account").assertExists()
-        rule.onNode(hasStateDescription("Expanded") and hasText("Identity only")).performClick()
+        rule.onNode(hasStateDescription("Collapsed") and hasText("Email or username only")).performClick()
+        rule.onNodeWithText("Another account").assertExists()
+        rule.onNode(hasStateDescription("Expanded") and hasText("Email or username only")).performClick()
         field("Email or username","studio@example.test")
         tap("Save changes")
         tap("Save changes")
@@ -652,10 +714,10 @@ class WindowPrivacyTest {
         action { save(google,false) {} }
         action { dismiss() }
         startService("Render")
-        rule.onNodeWithText("Search accounts or providers").performTextInput("Studio SSO")
+        rule.onNodeWithText("Search accounts or services").performTextInput("Studio SSO")
         tap("Use “Studio SSO”")
         field("Email or username","qa-user")
-        tap("Use this identity")
+        tap("Use this account")
         icon("Back")
         tap("Discard changes")
         assertEquals(listOf(google),session.now.vault!!.records)
@@ -663,18 +725,18 @@ class WindowPrivacyTest {
         rule.onNodeWithText("Search services").performTextInput("Render")
         tap("Render")
         rule.onNodeWithText("Studio SSO").assertDoesNotExist()
-        chooseMethod("Sign in with another account")
+        chooseMethod("Another account")
         tap("Choose an account")
-        rule.onNodeWithText("Search accounts or providers").performTextInput("Studio SSO")
+        rule.onNodeWithText("Search accounts or services").performTextInput("Studio SSO")
         tap("Use “Studio SSO”")
         field("Email or username","qa-user")
-        tap("Use this identity")
+        tap("Use this account")
         tap("Save")
-        rule.onNodeWithText("Sign in with Studio SSO").assertExists()
+        rule.onNodeWithText("Sign-in account").assertExists()
         icon("Back")
         openPersonalShortcut()
         icon("Edit")
-        chooseMethod("Sign in with another account")
+        chooseMethod("Another account")
         tap("Choose an account")
         tap("qa-user")
         tap("Save changes")
@@ -773,7 +835,7 @@ class WindowPrivacyTest {
         action { save(original,false) {} }
         action { dismiss(); clearFeedback() }
         openPersonalShortcut()
-        rule.onNodeWithContentDescription("Copy identifier for Google, Personal").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Copy email or username for Google, Personal").assertIsDisplayed()
         rule.onNodeWithContentDescription("Copy password for Google, Personal").assertIsDisplayed()
         rule.onNodeWithText("Website").assertExists()
         rule.onAllNodes(hasContentDescription("Copy ",substring = true)).assertCountEquals(2)
@@ -1025,7 +1087,7 @@ class WindowPrivacyTest {
         action { dismiss() }
         icon("Settings")
         tap("Security")
-        val message = "Couldn’t change the passphrase. Check the current phrase and available storage."
+        val message = "Couldn’t change your vault passphrase. Check your current passphrase and available storage."
         val back = rule.activity.onBackPressedDispatcher
         for (gesture in listOf(true,false)) {
             tap("Change passphrase")

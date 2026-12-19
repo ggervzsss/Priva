@@ -49,27 +49,27 @@ import app.priva.vault.icons.*
                         Gap()
                     }
                     when {
-                        !exists -> item { Text("Open Priva and create or restore a vault first.") }
+                        !exists -> item { Text("Open Priva to create a vault or restore a backup first.") }
                         vault == null -> item {
                             Column(Modifier.fillMaxWidth().dockGlass().padding(16.dp)) { Verify("Unlock") }
                         }
                         login == null && matches.isEmpty() -> item {
                             Text("No matching password",style = type.titleLarge)
                             Gap()
-                            Note(if (target.site == null) "Edit a password in Priva and link this app, or sign in to save a new password."
-                                else "Edit a password in Priva and add this exact HTTPS website, or sign in to save a new password.")
+                            Note(if (target.site == null) "Edit the account in Priva and link this app under Autofill."
+                                else "Edit the account in Priva. In the Website field, enter the exact HTTPS address shown above.")
                         }
                         login != null && matches.isEmpty() -> item {
                             Column(Modifier.fillMaxWidth().dockGlass().padding(16.dp)) {
-                                Note("Username")
+                                Note("Email or username")
                                 Text(login.user,style = type.titleLarge)
                                 Gap(16)
                                 Primary("Save in Priva",Icons.Outlined.Key) { choose(null) }
                             }
                         }
                         else -> {
-                            item { Note(if (login == null) "Choose an account to fill" else
-                                "Check the account before replacing a saved password.") }
+                            item { Note(if (login == null) "Choose which account to use." else
+                                "Check the account. Updating here changes only the password saved in Priva.") }
                             items(matches,key = { it.id }) { record ->
                                 Panel {
                                     Row(Modifier.padding(16.dp),verticalAlignment = Alignment.CenterVertically,
@@ -79,7 +79,7 @@ import app.priva.vault.icons.*
                                             Text(record.label ?: record.title,style = type.titleMedium)
                                             Note(record.identifier)
                                             if (login != null && record.website != null && record.appPin != null)
-                                                Note("Also used for " + (if (target.site == null) record.website else record.appPin.substringBefore('/')))
+                                                Note("Also listed on this account · " + (if (target.site == null) record.website else record.appPin.substringBefore('/')))
                                         }
                                     }
                                     Column(Modifier.padding(start = 12.dp,end = 12.dp,bottom = 12.dp)) {
@@ -88,7 +88,7 @@ import app.priva.vault.icons.*
                                         Primary(when {
                                             login == null -> "Fill password"
                                             unchanged -> "Done"
-                                            else -> "Update password"
+                                            else -> "Update in Priva"
                                         }) { choose(record) }
                                     }
                                 }
@@ -127,16 +127,16 @@ import app.priva.vault.icons.*
             }
         }
         Gap()
-        Note("Opening Android Settings locks your vault.")
-        Heading("Set up a password")
-        Text("Edit a password entry. Under Autofill, link an installed app or enter the HTTPS website where you sign in. You can use both.")
+        Note("Opening Android Settings from here locks your vault.")
+        Heading("Set up Autofill")
+        Text("Edit an account with a saved password. Under Autofill, link an app, enter the HTTPS sign-in address or do both.")
         Heading("Use Chrome")
-        Text("In Chrome’s Autofill settings, choose Autofill using another service and restart Chrome.")
+        Text("In Chrome’s Autofill settings, choose the option to use another service, then restart Chrome.")
         Gap(8)
-        Note("Priva matches only the exact website you enter. Other subdomains and embedded browsers are blocked.")
+        Note("Priva can offer the password on any page at that exact HTTPS domain. Other subdomains and browsers inside apps are excluded.")
         Heading("Fill a password")
-        Text("Choose Unlock Priva on a supported form. Verify with biometrics or your vault passphrase, then choose an account.")
+        Text("On a supported sign-in form, choose Unlock Priva. Each time, verify with biometrics or your vault passphrase and choose an account.")
         Heading("Save or update")
-        Text("When Android offers to save, choose Priva. Check the app or website and username before confirming.")
+        Text("When Android offers to save a password, choose Priva. Check the app or website and the email or username. Updating a password here only changes your saved copy.")
     }
 }

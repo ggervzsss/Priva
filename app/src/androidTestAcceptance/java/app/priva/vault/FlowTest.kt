@@ -207,7 +207,7 @@ class FlowTest {
             save()
             rule.onNodeWithText("Similar item found").assertExists()
             assertEquals(4,records.size)
-            click("Review existing")
+            click("View saved item")
         }
         trace.assertContinuous()
         assertEquals(original,records.first())
@@ -343,7 +343,7 @@ class FlowTest {
         assertTrue(records.isEmpty())
         action { set(Appearance(theme="Light",dynamic=true,seconds=30)); interact() }
         rule.activityRule.scenario.recreate()
-        rule.onNodeWithText("Restore backup").assertExists()
+        rule.onNodeWithText("Import backup").assertExists()
         icon("Password generator")
         icon("Reveal generated password")
         rule.onNodeWithContentDescription("Hide generated password").assertExists()

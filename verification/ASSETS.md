@@ -4,7 +4,13 @@ Priva 1.5.4 includes [66 services and 65 separate marks](catalog/services.png). 
 
 [Catalog.kt](../app/src/main/java/app/priva/vault/Catalog.kt) pairs each stable ID with its name, aliases, category and bundled artwork. [ServiceMark.kt](../app/src/main/java/app/priva/vault/ServiceMark.kt) fits each image inside the same square, rounds full-bleed tiles and provides contrast for dark symbols. The service picker, editor, vault, groups, details and import review use this component. Custom and unknown services keep their local initials. Use **Edit → Change service** to switch a custom entry to a built-in service when available.
 
-## New services
+## Cloudinary in Priva 1.6.1
+
+The catalog now has 67 services and 66 distinct marks. The Cloudinary entry appears in both service pickers under Developer tools. Search by name, Cloudinary Console, `cloudinary.com` or `console.cloudinary.com`. Priva bundles the [192 px console favicon](https://res.cloudinary.com/prod/image/upload/w_192/console/favicon.png) as [service_cloudinary.png](../app/src/main/res/drawable-nodpi/service_cloudinary.png). The [official sign-in page](https://console.cloudinary.com/users/login) provides both the icon and the optional login address.
+
+An account can store a password or record a linked sign-in. The login address is only a suggestion. A separate developer secret starts with the editable variable name [CLOUDINARY_URL](https://cloudinary.com/documentation/cloudinary_cli). Its value combines the [API credentials and cloud name](https://cloudinary.com/documentation/finding_your_credentials_tutorial) and stays in the protected value field. You can also name variables individually. Priva makes no requests to Cloudinary.
+
+## New services in Priva 1.5.4
 
 Use the service name to open its official page. The Android column links to publisher listings when verified. A dash means no first-party Android app was confirmed. Unofficial clients and clearance guides are excluded. Android linking still requires the user to pick an installed app and approve its actual package and signing certificate.
 

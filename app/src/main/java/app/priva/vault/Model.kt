@@ -160,7 +160,7 @@ class Merge(val vault: Vault, backup: Backup) {
             if (choice == Choice.Skip) continue
             val id = item.providerId
             if (id != null && choices[positions.getValue(id)] == Choice.Skip && id !in shared)
-                return "Include the saved identity for ${item.title} or skip that service."
+                return "Include the sign-in account ${incomingById.getValue(id).title} from the backup or skip ${item.title}."
             if (choice == Choice.Replace) {
                 val old = requireNotNull(rows[i].current)
                 replaced.add(old.id)
@@ -170,7 +170,7 @@ class Merge(val vault: Vault, backup: Backup) {
         }
         for (r in vault.records) {
             if (r.providerId in redirected && r.id !in replaced)
-                return "Replacing this identity would change how ${r.title} signs in. Keep the current identity or keep both."
+                return "Replacing this account would change the sign-in details for ${r.title} in Priva. Choose “Keep current” or “Keep both”."
         }
         return null
     }

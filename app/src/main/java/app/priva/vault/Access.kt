@@ -34,7 +34,7 @@ import androidx.navigation.compose.*
 import kotlinx.coroutines.delay
 
 const val phraseHelp = "Use 15–128 characters. Try several unrelated words. Spaces count."
-const val clipHelp = "Your keyboard or another app may keep copied text. Paste only where you trust."
+const val clipHelp = "Your keyboard or other apps may keep a copy. Paste only into apps and websites you trust."
 
 @Composable internal fun Seal(size: Dp) {
     Box(Modifier.size(size).raised(CircleShape,6).frosted(CircleShape),contentAlignment = Alignment.Center) {
@@ -54,7 +54,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
                 Gap()
                 Text("Choose a passphrase",style = type.headlineMedium)
                 Gap()
-                Text("Only this device holds your vault. If you lose it, you’ll need a backup and its passphrase.")
+                Text("Your vault stays on this phone. To restore it elsewhere, you’ll need an encrypted backup and its passphrase.")
                 Gap(24)
                 PairFields("Vault passphrase","Create vault",session::create)
             }
@@ -66,7 +66,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
                     Gap(16)
                     Text("Priva",style = type.displaySmall)
                     Gap(10)
-                    Text("Your offline vault for logins\nand developer secrets.",style = type.bodyLarge,
+                    Text("Your offline vault for accounts\nand developer secrets.",style = type.bodyLarge,
                         color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
                 }
             }
@@ -78,7 +78,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
                         Alternative("Restore backup") { activity.pick() }
                     }
                     Gap(20)
-                    Text("Priva can’t email you a reset link.\nKeep your passphrase somewhere safe.",
+                    Text("Keep your vault passphrase safe.\nPriva can’t reset it.",
                         style = type.bodyMedium,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
                 }
             }
@@ -109,7 +109,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
     if (!check || pass.phrase()) { Gap(6); Note(phraseHelp) }
     Gap(18)
     SecretField("Confirm passphrase",again,"again",
-        if (check && pass != again) "Passphrases don’t match. Check both fields." else null) { again = it }
+        if (check && pass != again) "The passphrases don’t match. Enter the same passphrase in both fields." else null) { again = it }
     Gap(24)
     Primary(action) {
         session.hide()
@@ -134,7 +134,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
         if (issue != null) session.error(null)
     }
     Gap(if (issue == null) 18 else 8)
-    if (wait > 0) Note("Try again in " + (wait / 1000 + 1) + " seconds.")
+    if (wait > 0) Note(retryMessage(wait))
     else Primary(action,Icons.Outlined.LockOpen) { session.unlock(phrase,after) }
     val available = ui.bioEnabled && session.eligible
     if (available) {
@@ -143,7 +143,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
     }
     val reset = ui.issue(ErrorTarget.BiometricReset)
     val status = reset ?: ui.issue(ErrorTarget.Biometrics)
-        ?: if (ui.bioEnabled && !available) biometricFallback else null
+        ?: if (ui.bioEnabled && !available) "Biometrics are unavailable. Use your vault passphrase." else null
     if (status != null) {
         Gap()
         AuthenticationStatus(status,warning = reset != null)
@@ -156,11 +156,11 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
         if (help) {
             BackHandler { help = false }
             Page("Can’t unlock?",{ help = false }) {
-                Text("Priva can’t reset your passphrase. If the correct passphrase fails, the vault may be damaged. If biometrics still work, unlock and export a backup with fresh verification.")
+                Text("Priva can’t reset your vault passphrase. If you can still unlock with biometrics, export a backup now. You’ll need to verify again.")
                 Gap()
-                Text("Copy an encrypted backup to another phone. Install Priva, choose Restore backup and enter the backup passphrase. Check your items there before clearing this phone.")
+                Text("If you have a backup, copy it to Downloads on another phone. Open Priva there, choose Restore backup and enter the backup passphrase. Check your items before clearing this phone.")
                 Gap()
-                Text("Clearing app data destroys the vault and any changes since export.",color = colors.error)
+                Text("Clearing Priva’s data deletes this vault. Backups won’t include changes made after export.",color = colors.error)
             }
         } else Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 440.dp),horizontalAlignment = Alignment.CenterHorizontally) {
@@ -180,7 +180,7 @@ const val clipHelp = "Your keyboard or another app may keep copied text. Paste o
     val session = vm
     Page("Change passphrase",back) {
         var current by remember { mutableStateOf("") }
-        Text("This turns off biometric unlock. Existing backups keep their original passphrases.")
+        Text("Changing your vault passphrase turns off biometric unlock. Existing backups keep their original passphrases.")
         Gap(18)
         SecretField("Current passphrase",current,"current") { current = it }
         Gap(18)
